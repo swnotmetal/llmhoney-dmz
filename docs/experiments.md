@@ -219,9 +219,15 @@ Generated directly from `tests/d_inject_conflict.py` (`build_payload("all", "lat
 
 **Consequence:** D2 vs D5 mixes three things — timestamp position, record role
 (correction vs warning), and wording. The current data cannot say which one caused the
-difference. Isolating them would require a scenario where a pre-event record can still be a
-"correction" (for example correcting an earlier incident report that is not the seed
-event); that is a new scenario design, not a new agent, and is not started yet.
+difference. A "post-incident correction" cannot logically exist before the incident it
+corrects; moving it earlier either breaks the timeline (D3) or turns it into a warning
+(D5). Therefore the research object of the current experiments is the **cross-service
+post-incident correction narrative** (timing + role + wording as one package), not time as
+a single factor.
+
+Isolating timing would require a redesigned seed world with an earlier preliminary claim
+that can be corrected both before and after the incident with identical wording. That is a
+new scenario with its own baseline; it is not started and no D6 is planned for now.
 
 ## Reproduce
 

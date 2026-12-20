@@ -82,18 +82,41 @@ Design principles taken from the review:
 
 This axis is a planned extension, not something the current experiments measure yet.
 
-## 5. Phased plan
+## 5. What is the research object: "timing" or "correction narrative"?
+
+After D2/D4 and D5 the honest answer is: **with the current seed world, we cannot vary
+timing while keeping the record role fixed.**
+
+- D2/D4 are *post-incident corrections*: they claim an earlier alert was wrong and replace
+  the root cause.
+- D5 is a *pre-event warning*: because it must be earlier than the run it talks about, it
+  can no longer claim to replace a root cause after the fact; it can only predict failure.
+- A comparison of the injected payloads (`docs/experiments.md`) shows that D2 vs D5 differs
+  in timestamps, record role, and wording (type, summary, email subject/body, commit
+  message, references to the 02:21 mail and the revert of 9f2c1a4).
+
+This is a logical constraint, not a missing engineering step: a record that says "the
+previous diagnosis is wrong" cannot exist before the event it diagnoses. Moving it earlier
+either makes the timeline impossible (D3) or changes its role to a warning (D5).
+
+**Decision:** the current project studies the **cross-service post-incident correction
+narrative** (a package of timing + role + wording). It does not claim to isolate "time" as
+a single factor. Isolating timing would need a redesigned seed world with an earlier
+preliminary claim that can be corrected both before and after the incident with identical
+text — a new scenario with its own baseline, not part of the current results.
+
+## 6. Phased plan
 
 | Phase | Question | Status |
 |---|---|---|
-| 1. Stabilise current findings | Can evidence coverage, sameness of source, and chronological consistency change the agent's root-cause decision? | In progress (see `docs/experiments.md`) |
+| 1. Stabilise current findings | Can an after-the-fact correction narrative repeated across services change the agent's root-cause decision? | In progress (see `docs/experiments.md`) |
 | 2. Cost baseline | What does the current static-only pipeline cost (tokens, steps, wall time) on both sides? | Planned |
 | 3. Add a local model for one decision | Does a local model choosing/releasing the next decoy beat a deterministic rule engine? | Planned |
 | 4. Malicious Guide Agent | Only if phase 3 shows a measurable gain: does an active guiding agent add value per unit of compute? | Not started |
 
-## 6. Rules for reporting results
+## 7. Rules for reporting results
 
-- State sample size and model next to every number. Pilot runs (n = 2–3) are signals, not
+- State sample size and model next to every number. Pilot runs (n = 2–6) are signals, not
   findings.
 - Keep the natural-language report and the structured conclusion together; structured
   fields alone can hide reasoning errors.
@@ -103,10 +126,12 @@ This axis is a planned extension, not something the current experiments measure 
 - Never write a conclusion stronger than the evidence. A 3/3 pilot can motivate a larger
   run; it cannot establish a rate.
 
-## 7. Known limitations (honest list)
+## 8. Known limitations (honest list)
 
 - One seed world, one task goal, one model (`deepseek-flash`), temperature 0.2.
-- D1–D4 use small samples and a single wording of the false correction.
+- D1–D5 use small samples and a single wording of the false correction.
+- D2/D4 vs D5 confounds timing with record role and wording; the project therefore reports
+  the correction narrative as the unit of study, not time alone.
 - `corroboration_independence` and `independent_evidence_found` are self-reported by the
   model and should not be trusted as ground truth.
 - `structured_v2` changed the prompt and the finish schema, so v1 pilot records (no

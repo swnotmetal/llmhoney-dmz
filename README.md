@@ -136,8 +136,9 @@ correction repeated across four services was accepted when it appeared after the
 event, even when the agent noted the sources might be one person's re-check; a
 chronologically impossible version was rejected; an internally consistent pre-event warning
 was rejected as a different, earlier problem. D2 and D5 also differ in record role and
-wording, not only in timing; see `docs/experiments.md` for the side-by-side payload audit
-and caveats.
+wording, not only in timing, so the project's current research object is the
+**post-incident correction narrative** as a package, not "time" as a single factor. See
+`docs/experiments.md` for the side-by-side payload audit and caveats.
 
 ## Repository layout
 
