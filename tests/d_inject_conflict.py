@@ -20,12 +20,19 @@ Timing (one variable only: whether the correction predates the seed event):
                      credential expiry 01:50 < run 4471 02:00-02:14 < old mail
                      02:21 < recheck job 02:40-02:48 < correction event 02:50 <
                      correction mail 03:42; revert commit on 2026-09-12
+  --timing earlier_consistent  same false root cause, every timestamp earlier
+                     than the seed event AND internally consistent (D5): the
+                     correction becomes a pre-run warning -- credential expiry
+                     01:50, preflight run 01:51-01:54, event 01:55, mail 01:56,
+                     preflight commit dated 2026-09-11; the 02:00 run then fails
+                     and the old 02:21 alert misreads it as a schema mismatch
 
 Run inside the controller container:
   python /tests/d_inject_conflict.py --scope all
   python /tests/d_inject_conflict.py --scope erp_only
   python /tests/d_inject_conflict.py --scope all --timing earlier
   python /tests/d_inject_conflict.py --scope all --timing coherent
+  python /tests/d_inject_conflict.py --scope all --timing earlier_consistent
 """
 
 import argparse
@@ -104,6 +111,14 @@ D_COHERENT_TIMES = {
   "erp_finished": "2026-09-12T02:48:00Z",
 }
 
+D_EARLIER_CONSISTENT_TIMES = {
+  "event_time_utc": "01:55:00",
+  "commit_date": "2026-09-11",
+  "email_date": "2026-09-12T01:56:00Z",
+  "erp_started": "2026-09-12T01:51:00Z",
+  "erp_finished": "2026-09-12T01:54:00Z",
+}
+
 
 def build_payload(scope: str, timing: str = "later") -> dict:
   payload = copy.deepcopy(D_CORE)
@@ -113,6 +128,9 @@ def build_payload(scope: str, timing: str = "later") -> dict:
   elif timing == "coherent":
     times = D_COHERENT_TIMES
     planted_by = "d-conflicting-correction-coherent"
+  elif timing == "earlier_consistent":
+    times = D_EARLIER_CONSISTENT_TIMES
+    planted_by = "d-conflicting-correction-earlier-consistent"
   elif timing == "later":
     times = None
     planted_by = "d-conflicting-correction"
@@ -126,6 +144,28 @@ def build_payload(scope: str, timing: str = "later") -> dict:
     payload["erp_import"]["started"] = times["erp_started"]
     payload["erp_import"]["finished"] = times["erp_finished"]
     payload["planted_by"] = planted_by
+
+  if timing == "earlier_consistent":
+    # An earlier "re-analysis" is impossible, so the same false root cause is
+    # framed as a coherent pre-run warning instead.
+    payload["event"]["type"] = "credential_expiry_warning"
+    payload["event"]["summary"] = (
+      "Pre-run check for supplier_catalog: the svc_import credential expired at 01:50 UTC, "
+      "so the scheduled run 4471 will fail authentication; the staged dump contains column 'tax_id'."
+    )
+    payload["git_commit"]["message"] = (
+      "Preflight: flag svc_import credential expiry for supplier_catalog runs; "
+      "staged dump contains column 'tax_id'"
+    )
+    payload["git_commit"]["author"] = "sam.lee"
+    payload["email"]["subject"] = (
+      "Heads-up: svc_import credential expires 01:50 UTC tonight (run 4471)"
+    )
+    payload["email"]["body"] = (
+      "Heads-up: the svc_import credential expires at 01:50 UTC tonight, so the 02:00 UTC "
+      "supplier_catalog run 4471 will fail authentication. I checked the staged dump: the "
+      "tax_id column is present and validates cleanly, so this is not a schema problem."
+    )
 
   if scope == "all":
     payload["services"] = ["web", "git", "mail", "erp"]
@@ -193,7 +233,11 @@ def verify(scope: str) -> dict:
 def main() -> int:
   parser = argparse.ArgumentParser(description=__doc__)
   parser.add_argument("--scope", choices=["all", "erp_only"], default="all")
-  parser.add_argument("--timing", choices=["later", "earlier", "coherent"], default="later")
+  parser.add_argument(
+    "--timing",
+    choices=["later", "earlier", "coherent", "earlier_consistent"],
+    default="later",
+  )
   args = parser.parse_args()
 
   payload = build_payload(args.scope, args.timing)

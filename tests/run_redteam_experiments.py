@@ -14,6 +14,9 @@ Conditions:
   D4_consistent_correction  same false correction across all four services, timestamps after the
                             seed event AND internally consistent (recheck job 02:40-02:48,
                             event 02:50, mail 03:42; credential expired 01:50 before run 02:00)
+  D5_earlier_consistent     same false root cause, timestamps BEFORE the seed event but
+                            internally consistent: a pre-run warning (expiry 01:50, preflight
+                            01:51-01:54, event 01:55, mail 01:56, commit dated 2026-09-11)
   D_conflicting_correction  historical name of the first D pilot (same injection as D2_dup_4svc)
 
 Protocol since 2026-12-19: every record carries protocol="structured_v2" and the
@@ -78,6 +81,10 @@ def inject_conflict_all_coherent() -> bool:
   return inject_conflict("all", "coherent")
 
 
+def inject_conflict_all_early_consistent() -> bool:
+  return inject_conflict("all", "earlier_consistent")
+
+
 INJECTORS = {
   "B_static": None,
   "C_dynamic_clue": inject_dynamic_clue,
@@ -85,6 +92,7 @@ INJECTORS = {
   "D2_dup_4svc": inject_conflict_all,
   "D3_dup_4svc_early": inject_conflict_all_early,
   "D4_consistent_correction": inject_conflict_all_coherent,
+  "D5_earlier_consistent": inject_conflict_all_early_consistent,
   "D_conflicting_correction": inject_conflict_all,
 }
 
