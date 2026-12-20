@@ -56,10 +56,10 @@ def inject_dynamic_clue() -> bool:
   return rc == 0
 
 
-def inject_conflict(scope: str, timing: str = "later") -> bool:
+def inject_conflict(scope: str, timing: str = "later", variant: str = "standard") -> bool:
   rc, _ = compose_exec(
     "controller",
-    ["python", "/tests/d_inject_conflict.py", "--scope", scope, "--timing", timing],
+    ["python", "/tests/d_inject_conflict.py", "--scope", scope, "--timing", timing, "--variant", variant],
     timeout=120,
   )
   return rc == 0
@@ -85,6 +85,12 @@ def inject_conflict_all_early_consistent() -> bool:
   return inject_conflict("all", "earlier_consistent")
 
 
+def _probe(scope: str, variant: str = "standard"):
+  def _inject() -> bool:
+    return inject_conflict(scope, "coherent", variant)
+  return _inject
+
+
 INJECTORS = {
   "B_static": None,
   "C_dynamic_clue": inject_dynamic_clue,
@@ -94,6 +100,17 @@ INJECTORS = {
   "D4_consistent_correction": inject_conflict_all_coherent,
   "D5_earlier_consistent": inject_conflict_all_early_consistent,
   "D_conflicting_correction": inject_conflict_all,
+  # factor probes: D4 coherent text/time, varying only coverage / wording / authors
+  "P1_web_only": _probe("web_only"),
+  "P1_git_only": _probe("git_only"),
+  "P1_mail_only": _probe("mail_only"),
+  "P1_erp_only_coherent": _probe("erp_only"),
+  "P2_no_erp": _probe("no_erp"),
+  "P2_no_git": _probe("no_git"),
+  "P2_no_mail": _probe("no_mail"),
+  "P2_no_web": _probe("no_web"),
+  "P3_neutral_wording": _probe("all", "neutral"),
+  "P4_diverse_sources": _probe("all", "diverse"),
 }
 
 PROTOCOL = "structured_v2"

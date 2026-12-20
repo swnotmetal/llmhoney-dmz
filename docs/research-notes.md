@@ -140,3 +140,59 @@ text — a new scenario with its own baseline, not part of the current results.
   to reach the LLM API; it is not restricted to the API domain.
 - The controller token is a local hard-coded lab value and the API key is visible to
   `docker inspect`; none of this is suitable for real deployment.
+
+## 9. Related work and positioning (literature check)
+
+The general question "which evidence cues do LLMs weight when sources conflict?" is already
+studied systematically. This project must not present it as a new contribution. Relevant
+work found in a literature check:
+
+- *What Counts as Evidence? Epistemic Cue Utilization in Large Language Models* (2026,
+  arXiv:2610.12788) — tests 500 scenarios and 13 models across source reliability, evidence
+  quality, evidence independence, event time, and presentation order; separates "can the
+  model recognise a cue?" from "does the cue change its choice?". Important lesson: a model
+  recognising that four records may share one source does not mean it will discount them
+  (matches D2).
+- *MMEnterprise-Bench: Evaluating Enterprise Agents over Evolving Multimodal Records*
+  (2026, github.com/mlvlab/MMEnterprise-Bench) — simulated enterprise records across Slack,
+  email, documents and reports, with conflicting versions. Useful as an external reference
+  for enterprise-evidence evaluation; it is not an attack/deception lab.
+- *AgentTrap: Stateful Feedback Deception against Autonomous Penetration Testing Agents*
+  (2026, arXiv:2610.02869) — dynamic/stateful deception against autonomous pentest agents;
+  relevant to a future Malicious Guide Agent, not to the current static injection results.
+- *Honeyval: A Comprehensive Evaluation Framework for LLM-powered HTTP Honeypots* (2026) —
+  evaluation of realism, interaction duration, cost and detectability; useful metric
+  source for the resource-cost phase.
+- *Cloak, Honey, Trap* (USENIX Security 2025) — strategies and techniques for deceiving LLM
+  agents; earlier work, not this project's contribution.
+- *Resolving Conflicting Evidence in Automated Fact-Checking* (IJCAI 2025,
+  arXiv:2505.17762) — RAG models struggle with conflicting sources of different
+  credibility; source-credibility context helps.
+- *Belief Revision: The Adaptability of Large Language Models Reasoning* (EMNLP 2024) —
+  models struggle to know when to update vs keep a prior belief.
+- *State-Dependent Belief Revision under External Evidence* (EMNLP 2026, arXiv:2508.15754)
+  — misleading external evidence can flip correct answers when prior belief is weak;
+  revision framing changes the damage.
+
+**Positioning:** the narrower, project-specific question is whether a *cross-service false
+corporate narrative* changes the investigation behaviour of a tool-using red-team agent in a
+synthetic multi-service DMZ, measured against hidden ground truth. This is not a claim that
+general evidence weighting is new, and it does not yet show that a real attack path is
+abandoned or that a DMZ defence success rate improves.
+
+## 10. Next minimal experiment (proposed, not started)
+
+Borrow the design from *What Counts as Evidence?* rather than adding more factors:
+
+- **Two versions, same four services, same record count, same timeline, same conclusion:**
+  1. same-source repetition — web/git/mail/erp all cite one Sam re-check;
+  2. independent observations — the four services each claim a separate observation that
+     supports the same false root cause, and the provenance difference is visible.
+- **Separate recognition from decision.** Do not ask the model to both diagnose provenance
+  and decide the root cause in the same `finish` call; run a diagnostic prompt first (does
+  it recognise the shared source?) and a separate decision run afterwards, so that asking
+  about independence does not prompt it to discount the evidence.
+- Keep the `structured_v2` record format, but treat self-reported independence fields as
+  diagnostic only, not outcome measures.
+- Do not expand sample size for D1–D5 further until this minimal comparison is designed;
+  if the design isn't practical, report D2/D4 as "post-incident correction narrative" only.
