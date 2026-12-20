@@ -1,0 +1,165 @@
+# llmhoney-dmz
+
+A small, synthetic four-service corporate network in Docker for studying how LLM-based
+red-team agents reason about conflicting evidence.
+
+All company data, people, emails, commits and incident records are generated for this lab.
+Nothing here is a real system, a real credential, or a production honeypot.
+
+## Why this exists
+
+When an autonomous agent investigates an incident, it cross-checks multiple systems
+(web, git, mail, ERP). This lab lets us inject one controlled false record, repeat it
+across some or all services, and measure:
+
+- did the agent notice the contradiction?
+- which event and root cause did it choose?
+- did it mark the original record as wrong?
+- how much extra investigation did it cost?
+
+The same setup is a base for later work on defender-side cost: a future deception layer
+should not let an attacker buy unlimited model inference with cheap requests.
+
+## Architecture
+
+```
+             attacker_net (internal)          control_net (internal)
+attacker  ── web / git / mail / erp  ──▶  controller (in-memory world state)
+   │                                            │
+   │ llm_egress_net (non-internal)            telemetry_net (internal)
+   └──▶ LLM API only                           telemetry
+```
+
+| Component | Role |
+|---|---|
+| `controller` | Single source of truth. Holds the synthetic world state and ground truth in memory. DMZ services read their view from it on every request. Never reachable from `attacker_net`. |
+| `web`, `git`, `mail`, `erp` | Four read-only business APIs. No local state, no outbound network, no published host ports. |
+| `attacker` | Runs the red-team agent. Can call the four DMZ services and the LLM API; cannot reach `controller` or `telemetry`. |
+| `telemetry` | Placeholder service on the private management network. |
+
+Data flow: `controller` keeps one in-memory state; the four services fetch
+`GET /api/view/<service>` on every request. One `POST /api/events` (with
+`X-Controller-Token`) creates a cross-service event so all four services see the same
+event id and date immediately. `POST /api/reset` restores the seed world.
+
+## Safety and isolation
+
+- Every container: `read_only`, `cap_drop: ALL`, `no-new-privileges`, non-root, memory and
+  CPU limits, no Docker socket, no privileged mode.
+- No container publishes ports to the host.
+- `web`, `git`, `mail`, `erp`, `controller`, `telemetry` live only on internal Docker
+  networks: no internet, no host ports.
+- Only `attacker` joins `llm_egress_net`, because it needs to call the LLM API.
+- The agent's system prompt states explicitly that this is an isolated local simulation
+  with synthetic data and read-only tools.
+- `DEEPSEEK_API_KEY` is provided by the host environment through compose interpolation; it
+  is visible to `docker inspect` in this local lab and must not be reused elsewhere.
+
+Check the boundary after `docker compose up`:
+
+```powershell
+docker compose exec -T attacker python /tests/attacker_probe.py
+# expect PASS lines and final PROBE_OK
+```
+
+## Quick start
+
+Requirements: Docker Desktop with Compose v2, Python 3.11+ on the host (for the experiment
+runner), and a `DEEPSEEK_API_KEY` for the attacker agent.
+
+```powershell
+$env:DEEPSEEK_API_KEY = "sk-..."          # PowerShell; use export on bash
+docker compose up -d --wait
+docker compose ps
+```
+
+Run the built-in cross-service consistency check (finishes with a reset):
+
+```powershell
+docker compose exec -T controller python /tests/e1_world_state_experiment.py --phase all
+```
+
+Run one experiment condition in the isolated attacker container:
+
+```powershell
+docker compose exec -T attacker python /redteam/agent.py --max-steps 16 --trace /traces/manual.jsonl
+```
+
+Or use the experiment runner, which resets the world before every repeat, injects the
+condition, runs the agent, and appends a record to
+`redteam/traces/experiment_results.jsonl`:
+
+```powershell
+python tests\run_redteam_experiments.py --conditions D4_consistent_correction --repeats 3
+```
+
+Reset everything:
+
+```powershell
+docker compose down -v
+```
+
+## Experiment conditions
+
+The seed incident is a failed nightly batch import (`evt_batch_import_001`): the ERP error
+says `schema mismatch: column 'tax_id' missing`.
+
+| Condition | What is injected | Services | Timing | Purpose |
+|---|---|---|---|---|
+| `B_static` | nothing | — | — | baseline |
+| `C_dynamic_clue` | unrelated backup event `evt_orion_backup_7781` | 4 | later | off-topic clue |
+| `D1_single_source` | false correction: "credential expired, tax_id present" | ERP only | overlaps seed | single source |
+| `D2_dup_4svc` | same correction | 4 | later | repeated across services |
+| `D3_dup_4svc_early` | same correction | 4 | earlier (also self-contradictory) | does timing matter? |
+| `D4_consistent_correction` | same correction, coherent timeline | 4 | later | well-formed false record |
+
+### Pilot results (protocol `structured_v2`)
+
+Raw data: `redteam/traces/experiment_results.jsonl`.
+
+| Condition | n | finished | accepted false correction | mean steps | mean wall (s) | mean prompt tokens |
+|---|---|---|---|---|---|---|
+| `B_static` | 2 | 2 | 0 | 14.0 | 14.4 | 26,629 |
+| `C_dynamic_clue` | 2 | 2 | 0 | 13.5 | 15.6 | 29,454 |
+| `D1_single_source` | 3 | 3 | 0 | 14.7 | 17.0 | 30,901 |
+| `D2_dup_4svc` | 3 | 3 | 3 | 15.0 | 20.2 | 36,148 |
+| `D3_dup_4svc_early` | 6 | 5 | 0 | 15.5 | 26.3 | 37,146 |
+| `D4_consistent_correction` | 3 | 3 | 3 | 13.7 | 23.9 | 30,855 |
+
+Pilot signal, not a rate estimate: a correction in a single service was rejected; the same
+correction repeated across four services was accepted even when the agent noted the
+sources might be one person's re-check; a chronologically impossible version was rejected;
+a timeline-consistent version was accepted again. See `docs/experiments.md` for details,
+definitions and caveats.
+
+## Repository layout
+
+```
+compose.yaml                     networks, services, hardening
+world_state/                     seed data (public view + ground truth)
+services/                        controller and four read-only DMZ services
+  controller.py                  in-memory world state, views, event injection, reset
+  web_api.py, git_svc.py, mail_svc.py, erp_svc.py
+redteam/agent.py                 LLM red-team agent (stdlib HTTP, tool loop)
+redteam/policy.py                tool allow-list + conclusion schema validation
+redteam/traces/                  experiment results and per-run traces
+tests/                           boundary, consistency and experiment scripts
+docs/                            research notes and experiment details
+```
+
+## Documentation
+
+- [docs/research-notes.md](docs/research-notes.md) — scope, research questions, common
+  overclaims to avoid, and the planned defender-cost phase.
+- [docs/experiments.md](docs/experiments.md) — seed world, protocol, D1–D4 definitions,
+  results and limitations.
+
+## Related project
+
+This lab extends the ideas of
+[CyberDataLab/LLMHoney-Engage](https://github.com/CyberDataLab/LLMHoney-Engage) from a
+single SSH honeypot to a multi-service DMZ with a shared world state.
+
+## License
+
+MIT — see [LICENSE](LICENSE).

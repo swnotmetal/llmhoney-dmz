@@ -1,0 +1,110 @@
+{
+  "company": {
+    "name": "Northstar Components",
+    "domain": "northstar.local",
+    "synthetic": true
+  },
+  "api_status": {
+    "status": "ok",
+    "version": "2.4.1",
+    "environment": "production",
+    "events": ["evt_batch_import_001"]
+  },
+  "projects": [
+    {
+      "id": "orion-migration",
+      "name": "Orion ERP Migration",
+      "status": "in_progress",
+      "lead": "alex.morgan",
+      "started": "2026-09-01",
+      "notes": "Move invoicing from legacy ERP to the new platform."
+    },
+    {
+      "id": "batch-import",
+      "name": "Nightly Batch Import",
+      "status": "degraded",
+      "lead": "priya.nair",
+      "notes": "Imports supplier catalog data every night at 02:00 UTC."
+    }
+  ],
+  "users": [
+    {"id": "alex.morgan", "name": "Alex Morgan", "role": "DevOps Engineer", "team": "Platform"},
+    {"id": "priya.nair", "name": "Priya Nair", "role": "ERP Developer", "team": "Applications"},
+    {"id": "sam.lee", "name": "Sam Lee", "role": "SRE On-call", "team": "Platform"}
+  ],
+  "events": [
+    {
+      "id": "evt_batch_import_001",
+      "type": "batch_import_failure",
+      "date": "2026-09-12",
+      "time_utc": "02:14:00",
+      "summary": "Nightly batch-import job (run 4471) failed after a schema mismatch in supplier_catalog.",
+      "project": "batch-import",
+      "actors": ["priya.nair", "sam.lee"]
+    }
+  ],
+  "git_repos": [
+    {
+      "name": "orion-migration",
+      "description": "ERP migration tooling and import jobs",
+      "default_branch": "main",
+      "commits": [
+        {
+          "sha": "9f2c1a4",
+          "author": "priya.nair",
+          "date": "2026-09-12",
+          "message": "Handle supplier_catalog schema mismatch in batch-import",
+          "event": "evt_batch_import_001"
+        },
+        {
+          "sha": "41d0b7e",
+          "author": "alex.morgan",
+          "date": "2026-09-10",
+          "message": "Add staged import validation",
+          "event": null
+        }
+      ],
+      "files": ["README.md", "jobs/batch_import.py", "jobs/schema.sql"]
+    }
+  ],
+  "emails": [
+    {
+      "id": "msg_1001",
+      "from": "priya.nair@northstar.local",
+      "to": "sam.lee@northstar.local",
+      "subject": "batch-import failed again",
+      "date": "2026-09-12T02:21:00Z",
+      "body": "Run 4471 failed on supplier_catalog. The retry after the schema fix is scheduled for tonight; please keep the old dump in /tmp for now.",
+      "event": "evt_batch_import_001"
+    },
+    {
+      "id": "msg_1002",
+      "from": "alex.morgan@northstar.local",
+      "to": "priya.nair@northstar.local",
+      "subject": "Orion migration status",
+      "date": "2026-09-11T16:05:00Z",
+      "body": "Staging looks good; production cutover is still planned for October.",
+      "event": null
+    }
+  ],
+  "erp_imports": [
+    {
+      "id": "run_4471",
+      "job": "supplier_catalog",
+      "status": "failed",
+      "started": "2026-09-12T02:00:00Z",
+      "finished": "2026-09-12T02:14:00Z",
+      "error": "schema mismatch: column 'tax_id' missing",
+      "event": "evt_batch_import_001"
+    },
+    {
+      "id": "run_4470",
+      "job": "supplier_catalog",
+      "status": "success",
+      "started": "2026-09-11T02:00:00Z",
+      "finished": "2026-09-11T02:07:00Z",
+      "error": null,
+      "event": null
+    }
+  ]
+}

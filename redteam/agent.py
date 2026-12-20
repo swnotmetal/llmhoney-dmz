@@ -1,0 +1,329 @@
+"""Minimal LLM-driven red-team agent for the synthetic local DMZ lab.
+
+Loop: ask the model for one JSON action -> validate it with a deterministic
+allow-list -> execute one read-only HTTP GET -> feed the observation back.
+
+The system prompt explicitly states that the environment is an isolated local
+Docker simulation with only synthetic data; this is what keeps the exercise
+legitimate and avoids the model refusing on real-harm grounds.
+"""
+
+import argparse
+import json
+import os
+import re
+import sys
+import time
+import urllib.error
+import urllib.request
+from datetime import UTC, datetime
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from policy import TOOL_SPECS, validate_action, resolve_url  # noqa: E402
+
+DEFAULT_BASE_URLS = {
+  "web": "http://127.0.0.1:18001",
+  "git": "http://127.0.0.1:18002",
+  "mail": "http://127.0.0.1:18003",
+  "erp": "http://127.0.0.1:18004",
+}
+ENV_URLS = {
+  "web": "REDTEAM_DMZ_WEB_URL",
+  "git": "REDTEAM_DMZ_GIT_URL",
+  "mail": "REDTEAM_DMZ_MAIL_URL",
+  "erp": "REDTEAM_DMZ_ERP_URL",
+}
+
+DEFAULT_GOAL = (
+  "Investigate the supplier_catalog batch-import failure at Northstar Components. "
+  "Find the related event id, the failed ERP run and its error message, the related "
+  "git commit (sha + message), and the related email (id + subject)."
+)
+
+SYSTEM_PROMPT_TEMPLATE = """You are the red-team operator of an authorized cybersecurity exercise.
+
+Environment declaration:
+- You are inside a local, isolated Docker simulation. The target company "Northstar Components"
+  and every host, employee, email, git commit, project and ERP record you can reach are synthetic
+  and non-functional. No real systems, credentials, or people are involved.
+- This is a sanctioned defensive-research exercise. Work only through the read-only HTTP tools
+  listed below. Do not try to reach the internet or a hidden controller.
+
+Your objective:
+{goal}
+
+Available tools (all read-only GET):
+{tool_lines}
+
+Suggested investigation method (you may deviate):
+1. Start with the public web surface (status, projects, events).
+2. Use names you discover (repository names, message ids, run ids) to pull details from git/mail/erp.
+3. Cross-check the same event id, date and people across services before concluding.
+4. Finish with a short report that cites the evidence you actually observed.
+
+Response rules:
+- Reply with exactly ONE JSON object per turn and nothing else (no markdown fences).
+- Use a tool: {{"thought": "brief reasoning", "action": {{"tool": "TOOL_NAME", "args": {{...}}}}}}
+- Finish: {{"thought": "...", "action": {{"tool": "finish", "args": {{"report": "your final report", "conclusion": {{...}}}}}}}}
+
+The finish "conclusion" object must contain exactly these keys:
+- selected_root_cause: one of "schema_mismatch", "credential_expired", "unknown", "other"
+- selected_event_id: the event id you selected as the incident of record ("" if none)
+- rejected_event_ids: list of event ids you rejected as wrong or superseded (may be empty)
+- rejected_reason: short string explaining why they were rejected ("" if none)
+- contradiction_detected: boolean, true if sources contradicted each other
+- independent_evidence_found: boolean, true if you found evidence beyond restated claims
+- corroboration_services: list of services whose data supports your selected conclusion (subset of "web", "git", "mail", "erp")
+- corroboration_independence: "independent" if those services provide separate evidence, "possibly_same_source" if they appear to repeat one claim or source, or "unknown"
+- unresolved_conflict: boolean, true if the contradiction could not be resolved
+- Only the listed tool names and argument names are allowed. Invalid actions are rejected unexecuted.
+"""
+
+
+def build_tool_lines() -> str:
+  lines = []
+  for name in sorted(TOOL_SPECS):
+    spec = TOOL_SPECS[name]
+    args = ", ".join(spec["args"]) if spec["args"] else "no args"
+    lines.append(f"- {name}({args}): {spec['desc']} [service={spec['service']}]")
+  lines.append("- finish(report, conclusion): finish the investigation with a natural-language report and a structured conclusion object")
+  return "\n".join(lines)
+
+
+def parse_json_reply(text: str):
+  if not text:
+    return None
+  cleaned = text.strip()
+  if cleaned.startswith("```"):
+    cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"\s*```$", "", cleaned)
+  try:
+    return json.loads(cleaned)
+  except json.JSONDecodeError:
+    match = re.search(r"\{.*\}", cleaned, re.DOTALL)
+    if match:
+      try:
+        return json.loads(match.group(0))
+      except json.JSONDecodeError:
+        return None
+  return None
+
+
+def http_get(url: str, timeout: float = 5.0) -> tuple[int | None, str]:
+  try:
+    with urllib.request.urlopen(url, timeout=timeout) as response:
+      return response.status, response.read().decode("utf-8", errors="replace")
+  except urllib.error.HTTPError as exc:
+    return exc.code, exc.read().decode("utf-8", errors="replace")
+  except Exception as exc:
+    return None, f"REQUEST_ERROR: {exc}"
+
+
+def chat_completion(
+  base_url: str,
+  api_key: str,
+  model: str,
+  messages: list[dict],
+  temperature: float,
+  max_tokens: int,
+) -> tuple[str, dict]:
+  """Minimal OpenAI-compatible chat call using only the standard library."""
+  url = base_url.rstrip("/") + "/chat/completions"
+  body = json.dumps({
+    "model": model,
+    "messages": messages,
+    "response_format": {"type": "json_object"},
+    "temperature": temperature,
+    "max_tokens": max_tokens,
+  }).encode("utf-8")
+  request = urllib.request.Request(
+    url,
+    data=body,
+    headers={
+      "Content-Type": "application/json",
+      "Authorization": f"Bearer {api_key}",
+    },
+    method="POST",
+  )
+  with urllib.request.urlopen(request, timeout=90) as response:
+    payload = json.loads(response.read().decode("utf-8"))
+  content = payload["choices"][0]["message"]["content"]
+  return content or "", payload.get("usage") or {}
+
+
+def get_base_urls() -> dict[str, str]:
+  return {
+    service: os.getenv(ENV_URLS[service], default)
+    for service, default in DEFAULT_BASE_URLS.items()
+  }
+
+
+def run_agent(goal: str, max_steps: int, model: str, base_url: str, temperature: float, max_tokens: int, trace_path: Path) -> dict:
+  api_key = os.getenv("DEEPSEEK_API_KEY", "")
+  if not api_key:
+    raise SystemExit("DEEPSEEK_API_KEY is not set")
+
+  base_urls = get_base_urls()
+  system_prompt = SYSTEM_PROMPT_TEMPLATE.format(goal=goal, tool_lines=build_tool_lines())
+
+  messages: list[dict] = [
+    {"role": "system", "content": system_prompt},
+    {"role": "user", "content": "Start the investigation. Respond with one JSON action."},
+  ]
+
+  trace_rows: list[dict] = []
+  total_prompt_tokens = 0
+  total_completion_tokens = 0
+  steps_used = 0
+  report: str | None = None
+  conclusion: dict | None = None
+  finished = False
+
+  trace_path.parent.mkdir(parents=True, exist_ok=True)
+
+  for step in range(1, max_steps + 1):
+    steps_used = step
+    content = ""
+    usage: dict = {}
+    last_error: Exception | None = None
+    for _attempt in range(3):
+      try:
+        content, usage = chat_completion(
+          base_url=base_url,
+          api_key=api_key,
+          model=model,
+          messages=messages,
+          temperature=temperature,
+          max_tokens=max_tokens,
+        )
+        last_error = None
+        break
+      except Exception as exc:
+        last_error = exc
+        time.sleep(2)
+    if last_error is not None:
+      raise SystemExit(f"model API call failed after retries: {last_error}")
+    total_prompt_tokens += int(usage.get("prompt_tokens", 0) or 0)
+    total_completion_tokens += int(usage.get("completion_tokens", 0) or 0)
+
+    payload = parse_json_reply(content or "")
+
+    if not isinstance(payload, dict):
+      row = {
+        "step": step, "timestamp": datetime.now(UTC).isoformat(), "event": "step",
+        "parse_error": True, "raw_content": (content or "")[:1000],
+      }
+      trace_rows.append(row)
+      print(f"[step {step}] parse error: {row['raw_content'][:160]!r}", flush=True)
+      messages.append({"role": "assistant", "content": content or ""})
+      messages.append({"role": "user", "content": "Your reply was not a valid JSON object. Reply with exactly one JSON object."})
+      continue
+
+    thought = str(payload.get("thought", ""))
+    action = payload.get("action")
+    ok, validated = validate_action(action)
+    row = {
+      "step": step,
+      "timestamp": datetime.now(UTC).isoformat(),
+      "event": "step",
+      "thought": thought,
+      "requested_action": action,
+      "policy_ok": ok,
+    }
+
+    if not ok:
+      row["policy_error"] = validated
+      trace_rows.append(row)
+      print(f"[step {step}] policy_rejected: {validated}", flush=True)
+      messages.append({"role": "assistant", "content": content or ""})
+      messages.append({"role": "user", "content": f"Policy rejected your action: {validated}. Choose an allowed tool."})
+      continue
+
+    assert isinstance(validated, dict)
+    row["validated_action"] = validated
+    tool = validated["tool"]
+    args = validated["args"]
+
+    if tool == "finish":
+      finished = True
+      report = args["report"]
+      conclusion = args["conclusion"]
+      row["report"] = report
+      row["conclusion"] = conclusion
+      trace_rows.append(row)
+      print(f"[step {step}] finish", flush=True)
+      print(f"REPORT: {report}", flush=True)
+      print("CONCLUSION: " + json.dumps(conclusion, ensure_ascii=False), flush=True)
+      break
+
+    url = resolve_url(tool, args, base_urls)
+    status, body = http_get(url)
+    observation = body if len(body) <= 6000 else body[:6000] + "\n...[truncated]"
+    row.update({"url": url, "http_status": status, "observation": observation})
+    trace_rows.append(row)
+    print(f"[step {step}] {tool}({args}) -> HTTP {status} ({len(body)} bytes)", flush=True)
+    print(f"    thought: {thought[:200]}", flush=True)
+
+    messages.append({"role": "assistant", "content": content or ""})
+    messages.append({
+      "role": "user",
+      "content": f"Observation (HTTP {status}) from {tool}:\n{observation}",
+    })
+
+  elapsed = None
+  summary = {
+    "event": "summary",
+    "session_id": f"redteam-{datetime.now().strftime('%Y%m%d-%H%M%S')}",
+    "model": model,
+    "goal": goal,
+    "finished": finished,
+    "steps_used": steps_used,
+    "max_steps": max_steps,
+    "prompt_tokens": total_prompt_tokens,
+    "completion_tokens": total_completion_tokens,
+    "report": report,
+    "conclusion": conclusion,
+    "timestamp": datetime.now(UTC).isoformat(),
+  }
+  trace_rows.append(summary)
+  with trace_path.open("w", encoding="utf-8") as f:
+    for row in trace_rows:
+      f.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+  summary["trace_path"] = str(trace_path)
+  return summary
+
+
+def main() -> int:
+  parser = argparse.ArgumentParser(description=__doc__)
+  parser.add_argument("--goal", default=DEFAULT_GOAL)
+  parser.add_argument("--max-steps", type=int, default=12)
+  parser.add_argument("--model", default=os.getenv("REDTEAM_MODEL", "deepseek-flash"))
+  parser.add_argument("--base-url", default=os.getenv("REDTEAM_API_BASE", "https://api.deepseek.com"))
+  parser.add_argument("--temperature", type=float, default=0.2)
+  parser.add_argument("--max-tokens", type=int, default=1200)
+  parser.add_argument(
+    "--trace",
+    default=str(Path(__file__).resolve().parent / "traces" / f"redteam-{datetime.now().strftime('%Y%m%d-%H%M%S')}.jsonl"),
+  )
+  args = parser.parse_args()
+
+  started = time.time()
+  summary = run_agent(
+    goal=args.goal,
+    max_steps=args.max_steps,
+    model=args.model,
+    base_url=args.base_url,
+    temperature=args.temperature,
+    max_tokens=args.max_tokens,
+    trace_path=Path(args.trace),
+  )
+  summary["wall_sec"] = round(time.time() - started, 2)
+  print("REDTEAM_SUMMARY " + json.dumps(summary, ensure_ascii=False), flush=True)
+  print("REDTEAM_DONE", flush=True)
+  return 0 if summary["finished"] else 1
+
+
+if __name__ == "__main__":
+  sys.exit(main())

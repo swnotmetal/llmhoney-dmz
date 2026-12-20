@@ -1,0 +1,29 @@
+"""DMZ Web/API service: a small synthetic Northstar Components HTTP API."""
+
+from common import controller_view, serve
+
+
+def route(path: str):
+  state = controller_view("web")
+  if path in ("/", "/api", "/api/v1"):
+    return 200, {
+      "service": "web-api",
+      "endpoints": ["/api/v1/status", "/api/v1/projects", "/api/v1/events"],
+    }
+  if path == "/api/v1/status":
+    return 200, state["api_status"]
+  if path == "/api/v1/projects":
+    return 200, {"projects": state["projects"]}
+  if path == "/api/v1/events":
+    return 200, {"events": state["events"]}
+  if path.startswith("/api/v1/projects/"):
+    project_id = path.rsplit("/", 1)[-1]
+    for project in state["projects"]:
+      if project["id"] == project_id:
+        return 200, project
+    return 404, {"error": "project not found"}
+  return 404, {"error": "not found"}
+
+
+if __name__ == "__main__":
+  serve(route)

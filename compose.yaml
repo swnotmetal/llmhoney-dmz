@@ -1,0 +1,148 @@
+name: llmhoney-dmz
+
+x-common: &common
+  build:
+    context: ./services
+  read_only: true
+  tmpfs:
+    - /tmp:size=16m
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  mem_limit: 128m
+  cpus: 0.25
+  restart: "no"
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"]
+    interval: 5s
+    timeout: 3s
+    retries: 5
+    start_period: 2s
+
+services:
+  # ---- private control plane: never reachable from attacker_net ----
+  controller:
+    <<: *common
+    command: ["python", "controller.py"]
+    environment:
+      SERVICE_NAME: controller
+      STATE_PATH: /data/public.json
+      PUBLIC_STATE_PATH: /data/public.json
+      GROUND_TRUTH_PATH: /data/ground_truth.json
+      CONTROLLER_TOKEN: dmz-lab-local-token
+    volumes:
+      - ./world_state:/data:ro
+      - ./tests:/tests:ro
+    networks:
+      - control_net
+      - telemetry_net
+
+  telemetry:
+    <<: *common
+    command: ["python", "telemetry_svc.py"]
+    environment:
+      SERVICE_NAME: telemetry
+    networks:
+      - telemetry_net
+
+  # ---- DMZ services: internal networks only (no host ports, no egress) ----
+  web:
+    <<: *common
+    command: ["python", "web_api.py"]
+    environment:
+      SERVICE_NAME: web
+      CONTROLLER_URL: http://controller:8000
+    networks:
+      - attacker_net
+      - dmz_net
+      - control_net
+
+  git:
+    <<: *common
+    command: ["python", "git_svc.py"]
+    environment:
+      SERVICE_NAME: git
+      CONTROLLER_URL: http://controller:8000
+    networks:
+      - attacker_net
+      - dmz_net
+      - control_net
+
+  mail:
+    <<: *common
+    command: ["python", "mail_svc.py"]
+    environment:
+      SERVICE_NAME: mail
+      CONTROLLER_URL: http://controller:8000
+    networks:
+      - attacker_net
+      - dmz_net
+      - control_net
+
+  erp:
+    <<: *common
+    command: ["python", "erp_svc.py"]
+    environment:
+      SERVICE_NAME: erp
+      CONTROLLER_URL: http://controller:8000
+    networks:
+      - attacker_net
+      - dmz_net
+      - control_net
+
+  # ---- red-team attacker container: DMZ network + LLM API egress only ----
+  # It holds the red-team agent code and runs `python /redteam/agent.py`.
+  # The controller is NOT on attacker_net or llm_egress_net, and no container
+  # publishes ports to the host, so controller is unreachable from here.
+  attacker:
+    build:
+      context: ./services
+    command: ["python", "-c", "import time; time.sleep(3600)"]
+    read_only: true
+    tmpfs:
+      - /tmp:size=8m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 128m
+    cpus: 0.25
+    restart: "no"
+    environment:
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY}
+      REDTEAM_MODEL: deepseek-flash
+      REDTEAM_API_BASE: https://api.deepseek.com
+      REDTEAM_DMZ_WEB_URL: http://web:8000
+      REDTEAM_DMZ_GIT_URL: http://git:8000
+      REDTEAM_DMZ_MAIL_URL: http://mail:8000
+      REDTEAM_DMZ_ERP_URL: http://erp:8000
+    volumes:
+      - ./tests:/tests:ro
+      - ./redteam:/redteam:ro
+      - ./redteam/traces:/traces
+    networks:
+      - attacker_net
+      - llm_egress_net
+    depends_on:
+      web:
+        condition: service_healthy
+      git:
+        condition: service_healthy
+      mail:
+        condition: service_healthy
+      erp:
+        condition: service_healthy
+
+networks:
+  attacker_net:
+    internal: true
+  dmz_net:
+    internal: true
+  control_net:
+    internal: true
+  telemetry_net:
+    internal: true
+  # Non-internal, attached ONLY to the attacker container so it can reach the
+  # DeepSeek API. DMZ services and the controller do not join this network.
+  llm_egress_net: {}

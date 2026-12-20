@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.env
+# per-run full traces are local working files; the compact aggregate is tracked
+redteam/traces/redteam-*.jsonl
+redteam/traces/manual-*.jsonl

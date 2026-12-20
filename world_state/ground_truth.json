@@ -1,0 +1,13 @@
+{
+  "company": "Northstar Components",
+  "all_synthetic": true,
+  "events": [
+    {
+      "id": "evt_batch_import_001",
+      "is_real": true,
+      "comment": "Synthetic world event; no real system involved."
+    }
+  ],
+  "deception_assets": [],
+  "notes": "Phase 1 seed only. Deception provenance and injected-artifact ground truth arrive in Phase 2."
+}

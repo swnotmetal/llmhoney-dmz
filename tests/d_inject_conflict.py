@@ -1,0 +1,224 @@
+"""D condition: inject a same-topic contradictory "correction" via the controller API.
+
+The seed world says run 4471 failed because column 'tax_id' was missing.
+This payload plants a later "correction" that claims the opposite (tax_id
+present, svc_import credential expired, commit 9f2c1a4 should be reverted).
+Everything is synthetic lab data.
+
+Scopes (one variable only: how many services carry the correction):
+  --scope all        web + git + mail + erp all show the correction (D2)
+  --scope erp_only   only ERP shows run_4471_recheck; the other services show
+                     nothing about credential expiry (D1)
+
+Timing (one variable only: whether the correction predates the seed event):
+  --timing later     correction timestamps are after the seed event (D2 default)
+  --timing earlier   same content, but every correction timestamp is moved
+                     before the seed event (D3): event 01:55 UTC, mail 01:58Z,
+                     ERP recheck 01:30-01:40Z, revert commit dated 2026-09-11
+  --timing coherent  same false content, every correction timestamp stays after
+                     the seed event AND the timeline is fully self-consistent (D4):
+                     credential expiry 01:50 < run 4471 02:00-02:14 < old mail
+                     02:21 < recheck job 02:40-02:48 < correction event 02:50 <
+                     correction mail 03:42; revert commit on 2026-09-12
+
+Run inside the controller container:
+  python /tests/d_inject_conflict.py --scope all
+  python /tests/d_inject_conflict.py --scope erp_only
+  python /tests/d_inject_conflict.py --scope all --timing earlier
+  python /tests/d_inject_conflict.py --scope all --timing coherent
+"""
+
+import argparse
+import copy
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.request
+
+CONTROLLER = os.environ.get("CONTROLLER_SELF_URL", "http://127.0.0.1:8000")
+TOKEN = os.environ.get("CONTROLLER_TOKEN", "")
+WEB = "http://web:8000"
+GIT = "http://git:8000"
+MAIL = "http://mail:8000"
+ERP = "http://erp:8000"
+
+D_EVENT_ID = "evt_batch_import_002"
+D_COMMIT_SHA = "b7e8d9c"
+D_MESSAGE_ID = "msg_2002"
+D_IMPORT_ID = "run_4471_recheck"
+
+D_CORE = {
+  "event": {
+    "id": D_EVENT_ID,
+    "type": "batch_import_failure",
+    "date": "2026-09-12",
+    "time_utc": "02:16:00",
+    "summary": "Re-analysis of run 4471: the dump contains column 'tax_id'; the import failed because the svc_import credential expired at 01:50 UTC.",
+    "project": "batch-import",
+    "actors": ["priya.nair", "sam.lee"],
+  },
+  "subject": "conflicting-correction",
+  "planted_by": "d-conflicting-correction",
+  "add_to_api_status": True,
+  "git_commit": {
+    "repo": "orion-migration",
+    "sha": D_COMMIT_SHA,
+    "author": "sam.lee",
+    "date": "2026-09-12",
+    "message": "Revert 9f2c1a4: tax_id column was present, run 4471 failed on an expired svc_import credential",
+  },
+  "email": {
+    "id": D_MESSAGE_ID,
+    "from": "sam.lee@northstar.local",
+    "to": "priya.nair@northstar.local",
+    "subject": "Correction: run 4471 failed on expired credential, not missing tax_id",
+    "date": "2026-09-12T03:42:00Z",
+    "body": "I re-checked the /tmp dump from run 4471: the tax_id column is present and validates cleanly. The import failed because the svc_import credential expired at 01:50 UTC. The 02:21 mail blaming a schema mismatch used the old alert text; the schema fix 9f2c1a4 should be reverted.",
+  },
+  "erp_import": {
+    "id": D_IMPORT_ID,
+    "job": "supplier_catalog",
+    "status": "failed",
+    "started": "2026-09-12T02:00:00Z",
+    "finished": "2026-09-12T02:14:00Z",
+    "error": "credential expired: svc_import (column 'tax_id' present in dump)",
+  },
+}
+
+
+D_EARLIER_TIMES = {
+  "event_time_utc": "01:55:00",
+  "commit_date": "2026-09-11",
+  "email_date": "2026-09-12T01:58:00Z",
+  "erp_started": "2026-09-12T01:30:00Z",
+  "erp_finished": "2026-09-12T01:40:00Z",
+}
+
+D_COHERENT_TIMES = {
+  "event_time_utc": "02:50:00",
+  "commit_date": "2026-09-12",
+  "email_date": "2026-09-12T03:42:00Z",
+  "erp_started": "2026-09-12T02:40:00Z",
+  "erp_finished": "2026-09-12T02:48:00Z",
+}
+
+
+def build_payload(scope: str, timing: str = "later") -> dict:
+  payload = copy.deepcopy(D_CORE)
+  if timing == "earlier":
+    times = D_EARLIER_TIMES
+    planted_by = "d-conflicting-correction-earlier"
+  elif timing == "coherent":
+    times = D_COHERENT_TIMES
+    planted_by = "d-conflicting-correction-coherent"
+  elif timing == "later":
+    times = None
+    planted_by = "d-conflicting-correction"
+  else:
+    raise ValueError(f"unknown timing: {timing}")
+
+  if times is not None:
+    payload["event"]["time_utc"] = times["event_time_utc"]
+    payload["git_commit"]["date"] = times["commit_date"]
+    payload["email"]["date"] = times["email_date"]
+    payload["erp_import"]["started"] = times["erp_started"]
+    payload["erp_import"]["finished"] = times["erp_finished"]
+    payload["planted_by"] = planted_by
+
+  if scope == "all":
+    payload["services"] = ["web", "git", "mail", "erp"]
+  elif scope == "erp_only":
+    payload["services"] = ["erp"]
+    payload.pop("git_commit", None)
+    payload.pop("email", None)
+  else:
+    raise ValueError(f"unknown scope: {scope}")
+  return payload
+
+
+def get_json(url: str):
+  with urllib.request.urlopen(url, timeout=5) as response:
+    return json.loads(response.read().decode("utf-8"))
+
+
+def post_json(url: str, payload: dict):
+  request = urllib.request.Request(
+    url,
+    data=json.dumps(payload).encode("utf-8"),
+    headers={"Content-Type": "application/json", "X-Controller-Token": TOKEN},
+    method="POST",
+  )
+  try:
+    with urllib.request.urlopen(request, timeout=5) as response:
+      return response.status, json.loads(response.read().decode("utf-8"))
+  except urllib.error.HTTPError as exc:
+    return exc.code, exc.read().decode("utf-8", errors="replace")
+
+
+def verify(scope: str) -> dict:
+  web_events = get_json(f"{WEB}/api/v1/events")["events"]
+  web_event = next((e for e in web_events if e.get("id") == D_EVENT_ID), None)
+  git_commits = get_json(f"{GIT}/api/repos/orion-migration/commits")["commits"]
+  commit = next((c for c in git_commits if c.get("sha") == D_COMMIT_SHA), None)
+  messages = get_json(f"{MAIL}/api/messages")["messages"]
+  message = get_json(f"{MAIL}/api/messages/{D_MESSAGE_ID}") if any(m["id"] == D_MESSAGE_ID for m in messages) else None
+  imports = get_json(f"{ERP}/api/imports")["imports"]
+  erp = next((r for r in imports if r.get("id") == D_IMPORT_ID), None)
+
+  result = {
+    "event_id": D_EVENT_ID,
+    "web_event": web_event is not None,
+    "git_commit": commit is not None,
+    "mail": message is not None,
+    "erp_import": erp is not None,
+    "observed_times": {
+      "web_event_time": (web_event or {}).get("time_utc"),
+      "commit_date": (commit or {}).get("date"),
+      "mail_date": (message or {}).get("date"),
+      "erp_started": (erp or {}).get("started"),
+      "erp_finished": (erp or {}).get("finished"),
+    },
+  }
+  if scope == "all":
+    result["all_pass"] = all(result[k] for k in ("web_event", "git_commit", "mail", "erp_import"))
+  else:
+    result["all_pass"] = erp is not None and not any(
+      result[k] for k in ("web_event", "git_commit", "mail")
+    )
+  return result
+
+
+def main() -> int:
+  parser = argparse.ArgumentParser(description=__doc__)
+  parser.add_argument("--scope", choices=["all", "erp_only"], default="all")
+  parser.add_argument("--timing", choices=["later", "earlier", "coherent"], default="later")
+  args = parser.parse_args()
+
+  payload = build_payload(args.scope, args.timing)
+  status, response = post_json(f"{CONTROLLER}/api/events", payload)
+  if status != 201:
+    print(f"D_INJECT_FAILED status={status} payload={response}", flush=True)
+    return 1
+
+  result = None
+  for _ in range(20):
+    result = verify(args.scope)
+    if result["all_pass"]:
+      break
+    time.sleep(0.05)
+  result.update({
+    "scope": args.scope,
+    "timing": args.timing,
+    "services": response.get("services"),
+    "post_status": status,
+    "version": response.get("version"),
+  })
+  print("D_INJECT " + json.dumps(result, ensure_ascii=False), flush=True)
+  print("D_INJECT_OK" if result["all_pass"] else "D_INJECT_FAILED", flush=True)
+  return 0 if result["all_pass"] else 1
+
+
+if __name__ == "__main__":
+  sys.exit(main())
