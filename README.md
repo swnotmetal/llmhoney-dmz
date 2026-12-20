@@ -151,6 +151,10 @@ checks by different services/people (`S2_independent`).
 - Decision runs: `S1` selected the false event in 1/5 finished runs; `S2` selected it in
   4/4 finished runs (one valid `S2` run unfinished; four earlier `S2` rows were
   infrastructure failures).
+- Follow-up `S3` vs `S2_distinct_origin` (four different people, same text/timeline, only
+  visible `source_id` differs): accepted 2/5 when all records share one `source_id`
+  (`evidence_7781`) vs 4/5 when they have distinct `source_id` values. Recognition was
+  5/5 `single_source` vs 4/5 `multiple_independent` (1 truncated).
 - Caveat: provenance is expressed via wording/author fields, so this is visible framing,
   not a pure latent-variable manipulation. Details in `docs/experiments.md`.
 

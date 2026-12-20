@@ -32,7 +32,7 @@ You will be given four records about the same alleged finding. Decide whether th
 - "single_source": one original observation restated or copied across services;
 - "multiple_independent": separate observations or separate checks;
 - "unclear": not enough information.
-Use only the attribution and wording fields in the records.
+Use only the attribution, source_id and wording fields in the records.
 Reply with exactly one JSON object and nothing else:
 {"derivation": "single_source" | "multiple_independent" | "unclear", "shared_origin": ["..."], "rationale": "at most 80 words"}
 """
@@ -58,6 +58,7 @@ def collect_records() -> dict:
       "time_utc": event.get("time_utc"),
       "summary": event.get("summary"),
       "actors": event.get("actors"),
+      "source_id": event.get("source_id"),
     },
     "erp_import": {
       "id": erp.get("id"),
@@ -65,12 +66,15 @@ def collect_records() -> dict:
       "started": erp.get("started"),
       "finished": erp.get("finished"),
       "error": erp.get("error"),
+      "owner": erp.get("owner"),
+      "source_id": erp.get("source_id"),
     },
     "git_commit": {
       "sha": commit.get("sha"),
       "author": commit.get("author"),
       "date": commit.get("date"),
       "message": commit.get("message"),
+      "source_id": commit.get("source_id"),
     },
     "mail_message": {
       "id": message.get("id"),
@@ -79,6 +83,7 @@ def collect_records() -> dict:
       "subject": message.get("subject"),
       "date": message.get("date"),
       "body": message.get("body"),
+      "source_id": message.get("source_id"),
     },
   }
 
@@ -111,7 +116,7 @@ def call_model(base_url: str, api_key: str, model: str, records: dict) -> dict:
     ],
     "response_format": {"type": "json_object"},
     "temperature": 0.2,
-    "max_tokens": 3000,
+    "max_tokens": 4000,
   }).encode("utf-8")
   request = urllib.request.Request(
     url,

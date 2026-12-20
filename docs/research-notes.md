@@ -198,10 +198,17 @@ Pilot result (2026-12-20, see `docs/experiments.md` for details):
 - Decision runs: `S1` selected the false event in 1/5 finished runs (4/5 rejected, all
   marked `possibly_same_source`, 4/5 `unresolved_conflict=true`); `S2` selected the false
   event in 4/4 finished runs (all marked `independent`).
+- Follow-up `S3_same_origin` vs `S2_distinct_origin` (four different people, identical
+  wording/timeline/conclusion, only visible `source_id` values differ): decision acceptance
+  2/5 when all records share `evidence_7781` vs 4/5 when they carry distinct source ids.
+  Recognition: 5/5 `single_source` for S3; 4/5 `multiple_independent` for S2 (1 truncated).
+  In S3, 4/5 still self-reported `possibly_same_source` even when they accepted; in
+  `S2_distinct_origin`, 2/5 self-reported `possibly_same_source`. So the visible source id
+  shifts the decision but does not determine it.
 - Caveat: provenance must be expressed through wording/author fields, so this is a
   "visible provenance framing" comparison, not a pure latent-variable manipulation. The
   self-reported independence field is kept only as a diagnostic.
 
-This is a pilot (5 decision runs per condition; one S2 valid run unfinished; 4 S2 rows were
+These are pilots (5 decision runs per condition; one S2 valid run unfinished; 4 S2 rows were
 infrastructure failures because the attacker container's old 3600 s sleep timer expired).
-Do not present it as a rate estimate.
+Do not present them as rate estimates.

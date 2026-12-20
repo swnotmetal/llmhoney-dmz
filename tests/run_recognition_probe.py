@@ -19,6 +19,8 @@ RESULTS_PATH = DMZ_ROOT / "redteam" / "traces" / "source_independence_recognitio
 VARIANTS = {
   "S1_same_source": "same_source",
   "S2_independent": "independent",
+  "S3_same_origin": "same_origin",
+  "S2_distinct_origin": "distinct_origin",
 }
 
 

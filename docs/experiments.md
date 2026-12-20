@@ -326,6 +326,50 @@ Exploratory reading:
   comparison. Sample sizes are still small (5 decision runs per condition, only 4 finished
   in S2).
 
+## Visible `source_id` experiment (S3 vs S2_distinct_origin)
+
+Follow-up to S1/S2: keep four different people, the same wording, the same timeline and
+the same false conclusion, and change only a visible `source_id` field on each record.
+
+- Four different speakers: web event actor `priya.nair`, git author `alex.morgan`, mail
+  from `sam.lee`, ERP owner `dana.kim` (added to `world_state/users`).
+- `S3_same_origin`: every record has `source_id = evidence_7781`.
+- `S2_distinct_origin`: web `evidence_7781`, git `audit_2291`, mail `credential_5532`,
+  ERP `erp_check_4471`.
+- Controller change: optional `source_id` is preserved on git commits, mail messages and
+  ERP records (event objects already pass extra fields through), and optional ERP `owner`
+  is preserved. All four values were verified through the services before running.
+- Decision settings: `--max-steps 18 --max-tokens 3000`, 5 runs per condition.
+- Recognition probe: 4000 max tokens for this pair (reasoning trace could exhaust 3000).
+
+Recognition-only probe:
+
+| Condition | `single_source` | `multiple_independent` | truncated/unparseable |
+|---|---|---|---|
+| `S3_same_origin` | 5/5 | 0 | 0 |
+| `S2_distinct_origin` | 0 | 4/5 | 1/5 (`finish_reason=length`) |
+
+Decision runs:
+
+| Condition | finished | selected false event | root cause `credential_expired` | `possibly_same_source` | `independent` | `unresolved_conflict=true` |
+|---|---|---|---|---|---|---|
+| `S3_same_origin` | 5/5 | 2/5 | 2/5 | 4/5 | 1/5 | 1/5 |
+| `S2_distinct_origin` | 5/5 | 4/5 | 4/5 | 2/5 | 3/5 | 0/5 |
+
+Observations (pilot, n = 5 each):
+
+- Direction matches the hypothesis: visible shared `source_id` → accepted 2/5; distinct
+  `source_id` → accepted 4/5.
+- But shared `source_id` was not decisive: 2/5 still accepted the false correction, and
+  4/5 self-reported `possibly_same_source` in S3 anyway. Recognition does not force the
+  decision.
+- In `S2_distinct_origin`, 2/5 still self-reported `possibly_same_source`: the model did
+  not always trust the distinct `source_id` labels, sometimes reasoning that the records
+  still describe the same run/dump.
+- Small samples; wording is identical across the two conditions except `source_id`
+  values/owner fields (same four people), so this pair is closer to a clean single-variable
+  comparison than D2 vs D5.
+
 ## Exploratory factor probes (partial; not part of D1–D5)
 
 After the D2/D5 audit, a small set of probes was started to see which evidence factors the

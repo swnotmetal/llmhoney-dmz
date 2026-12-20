@@ -114,6 +114,9 @@ INJECTORS = {
   # source-independence minimal experiment (What Counts as Evidence? style)
   "S1_same_source": _probe("all", "same_source"),
   "S2_independent": _probe("all", "independent"),
+  # visible source_id experiment: same four speakers, only source_id differs
+  "S3_same_origin": _probe("all", "same_origin"),
+  "S2_distinct_origin": _probe("all", "distinct_origin"),
 }
 
 PROTOCOL = "structured_v2"

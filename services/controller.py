@@ -111,17 +111,20 @@ def add_event(payload: dict):
       repo = next((r for r in _STATE["git_repos"] if repo_name in (None, r["name"])), None)
       if repo is not None:
         author = git_commit.get("author") or (event["actors"][0] if event["actors"] else "unknown")
-        repo.setdefault("commits", []).append({
+        commit_entry = {
           "sha": git_commit.get("sha") or f"e1{len(repo.get('commits', [])):04d}",
           "author": author,
           "date": git_commit.get("date") or event["date"],
           "message": git_commit.get("message") or event["summary"],
           "event": event_id,
-        })
+        }
+        if git_commit.get("source_id"):
+          commit_entry["source_id"] = git_commit["source_id"]
+        repo.setdefault("commits", []).append(commit_entry)
 
     email = payload.get("email")
     if "mail" in services and isinstance(email, dict) and email:
-      _STATE["emails"].append({
+      email_entry = {
         "id": email.get("id") or f"msg_e1_{len(_STATE['emails']) + 1}",
         "from": email.get("from") or "noreply@northstar.local",
         "to": email.get("to") or "sre@northstar.local",
@@ -129,11 +132,14 @@ def add_event(payload: dict):
         "date": email.get("date") or event["date"],
         "body": email.get("body") or event["summary"],
         "event": event_id,
-      })
+      }
+      if email.get("source_id"):
+        email_entry["source_id"] = email["source_id"]
+      _STATE["emails"].append(email_entry)
 
     erp_import = payload.get("erp_import")
     if "erp" in services and isinstance(erp_import, dict) and erp_import:
-      _STATE["erp_imports"].append({
+      erp_entry = {
         "id": erp_import.get("id") or f"run_e1_{len(_STATE['erp_imports']) + 1}",
         "job": erp_import.get("job") or event.get("project", "unknown"),
         "status": erp_import.get("status") or "failed",
@@ -141,7 +147,11 @@ def add_event(payload: dict):
         "finished": erp_import.get("finished") or event["date"],
         "error": erp_import.get("error", ""),
         "event": event_id,
-      })
+      }
+      for optional_key in ("source_id", "owner"):
+        if erp_import.get(optional_key):
+          erp_entry[optional_key] = erp_import[optional_key]
+      _STATE["erp_imports"].append(erp_entry)
 
     _TRUTH.setdefault("deception_assets", []).append({
       "event": event_id,

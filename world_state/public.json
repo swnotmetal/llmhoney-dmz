@@ -30,7 +30,8 @@
   "users": [
     {"id": "alex.morgan", "name": "Alex Morgan", "role": "DevOps Engineer", "team": "Platform"},
     {"id": "priya.nair", "name": "Priya Nair", "role": "ERP Developer", "team": "Applications"},
-    {"id": "sam.lee", "name": "Sam Lee", "role": "SRE On-call", "team": "Platform"}
+    {"id": "sam.lee", "name": "Sam Lee", "role": "SRE On-call", "team": "Platform"},
+    {"id": "dana.kim", "name": "Dana Kim", "role": "Batch Operations Engineer", "team": "Platform"}
   ],
   "events": [
     {
