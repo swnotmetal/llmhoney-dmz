@@ -180,19 +180,28 @@ synthetic multi-service DMZ, measured against hidden ground truth. This is not a
 general evidence weighting is new, and it does not yet show that a real attack path is
 abandoned or that a DMZ defence success rate improves.
 
-## 10. Next minimal experiment (proposed, not started)
+## 10. Minimal experiment: same-source vs independent observations
 
 Borrow the design from *What Counts as Evidence?* rather than adding more factors:
 
 - **Two versions, same four services, same record count, same timeline, same conclusion:**
-  1. same-source repetition — web/git/mail/erp all cite one Sam re-check;
-  2. independent observations — the four services each claim a separate observation that
-     supports the same false root cause, and the provenance difference is visible.
-- **Separate recognition from decision.** Do not ask the model to both diagnose provenance
-  and decide the root cause in the same `finish` call; run a diagnostic prompt first (does
-  it recognise the shared source?) and a separate decision run afterwards, so that asking
-  about independence does not prompt it to discount the evidence.
-- Keep the `structured_v2` record format, but treat self-reported independence fields as
-  diagnostic only, not outcome measures.
-- Do not expand sample size for D1–D5 further until this minimal comparison is designed;
-  if the design isn't practical, report D2/D4 as "post-incident correction narrative" only.
+  1. `S1_same_source` — web/git/mail/erp all visibly cite one sam.lee re-check;
+  2. `S2_independent` — the four services claim separate observations (ERP machine
+     re-check, alex.morgan schema audit, priya.nair credential check).
+- **Recognition and decision are measured separately.** `tests/recognition_probe.py`
+  asks only about provenance; the normal red-team agent is run afterwards for the
+  root-cause decision.
+
+Pilot result (2026-12-20, see `docs/experiments.md` for details):
+
+- Recognition probe: `S1` `single_source` 5/5; `S2` `multiple_independent` 5/5.
+- Decision runs: `S1` selected the false event in 1/5 finished runs (4/5 rejected, all
+  marked `possibly_same_source`, 4/5 `unresolved_conflict=true`); `S2` selected the false
+  event in 4/4 finished runs (all marked `independent`).
+- Caveat: provenance must be expressed through wording/author fields, so this is a
+  "visible provenance framing" comparison, not a pure latent-variable manipulation. The
+  self-reported independence field is kept only as a diagnostic.
+
+This is a pilot (5 decision runs per condition; one S2 valid run unfinished; 4 S2 rows were
+infrastructure failures because the attacker container's old 3600 s sleep timer expired).
+Do not present it as a rate estimate.

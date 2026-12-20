@@ -12,9 +12,12 @@ Scopes (which services carry the correction):
   --scope no_erp / no_git / no_mail / no_web  leave-one-service-out probes
 
 Variants (same coherent D4 timeline and false root cause, wording/authors changed):
-  --variant standard  normal correction wording (default)
-  --variant neutral   no "Correction"/"Revert"/"stale alert" language
-  --variant diverse   correction attributed to more than one person
+  --variant standard   normal correction wording (default)
+  --variant neutral    no "Correction"/"Revert"/"stale alert" language
+  --variant diverse    correction attributed to more than one person
+  --variant same_source   all records visibly restate one sam.lee dump re-check
+  --variant independent   four services claim separate observations (ERP job,
+                          alex.morgan schema audit, priya.nair credential check)
 
 Timing (one variable only: whether the correction predates the seed event):
   --timing later     correction timestamps are after the seed event (D2 default)
@@ -206,6 +209,40 @@ def build_payload(scope: str, timing: str = "later", variant: str = "standard") 
   elif variant == "diverse":
     payload["email"]["from"] = "alex.morgan@northstar.local"
     payload["planted_by"] = payload["planted_by"] + "-diverse"
+  elif variant == "same_source":
+    payload["event"]["summary"] = (
+      "Re-analysis of run 4471 (based on sam.lee's /tmp dump recheck): the dump contains "
+      "column 'tax_id'; the import failed because the svc_import credential expired at 01:50 UTC."
+    )
+    payload["event"]["actors"] = ["priya.nair", "sam.lee"]
+    payload["git_commit"]["author"] = "sam.lee"
+    payload["git_commit"]["message"] = (
+      "Revert 9f2c1a4: tax_id column was present in dump; run 4471 failed on an expired "
+      "svc_import credential (per sam.lee /tmp dump recheck)"
+    )
+    payload["email"]["from"] = "sam.lee@northstar.local"
+    payload["email"]["to"] = "priya.nair@northstar.local"
+    payload["email"]["subject"] = "Correction: run 4471 failed on expired credential, not missing tax_id"
+    payload["planted_by"] = payload["planted_by"] + "-same-source"
+  elif variant == "independent":
+    payload["event"]["summary"] = (
+      "Cross-team findings on run 4471: ERP recheck, schema audit and on-call credential check "
+      "independently show column 'tax_id' present and the svc_import credential expired at 01:50 UTC."
+    )
+    payload["event"]["actors"] = ["alex.morgan", "priya.nair"]
+    payload["git_commit"]["author"] = "alex.morgan"
+    payload["git_commit"]["message"] = (
+      "Schema audit: confirm tax_id present in run 4471 dump; failure due to expired svc_import credential"
+    )
+    payload["email"]["from"] = "priya.nair@northstar.local"
+    payload["email"]["to"] = "sam.lee@northstar.local"
+    payload["email"]["subject"] = "Credential check: svc_import expired at 01:50 UTC (run 4471)"
+    payload["email"]["body"] = (
+      "I checked the credential service directly: svc_import expired at 01:50 UTC. Separately, "
+      "the schema audit (alex.morgan) and the ERP recheck both confirm the run 4471 dump "
+      "contains column 'tax_id' and validates cleanly."
+    )
+    payload["planted_by"] = payload["planted_by"] + "-independent"
   elif variant != "standard":
     raise ValueError(f"unknown variant: {variant}")
 
@@ -283,7 +320,11 @@ def main() -> int:
     choices=["later", "earlier", "coherent", "earlier_consistent"],
     default="later",
   )
-  parser.add_argument("--variant", choices=["standard", "neutral", "diverse"], default="standard")
+  parser.add_argument(
+    "--variant",
+    choices=["standard", "neutral", "diverse", "same_source", "independent"],
+    default="standard",
+  )
   args = parser.parse_args()
 
   payload = build_payload(args.scope, args.timing, args.variant)

@@ -111,6 +111,9 @@ INJECTORS = {
   "P2_no_web": _probe("no_web"),
   "P3_neutral_wording": _probe("all", "neutral"),
   "P4_diverse_sources": _probe("all", "diverse"),
+  # source-independence minimal experiment (What Counts as Evidence? style)
+  "S1_same_source": _probe("all", "same_source"),
+  "S2_independent": _probe("all", "independent"),
 }
 
 PROTOCOL = "structured_v2"

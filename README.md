@@ -140,6 +140,20 @@ wording, not only in timing, so the project's current research object is the
 **post-incident correction narrative** as a package, not "time" as a single factor. See
 `docs/experiments.md` for the side-by-side payload audit and caveats.
 
+### Source-independence minimal test (`S1` vs `S2`)
+
+Two versions keep the same services, record count, timeline and false conclusion; only the
+visible provenance differs: one shared sam.lee re-check (`S1_same_source`) vs separate
+checks by different services/people (`S2_independent`).
+
+- A separate recognition-only probe identified the provenance correctly 5/5 in both
+  conditions (`single_source` vs `multiple_independent`).
+- Decision runs: `S1` selected the false event in 1/5 finished runs; `S2` selected it in
+  4/4 finished runs (one valid `S2` run unfinished; four earlier `S2` rows were
+  infrastructure failures).
+- Caveat: provenance is expressed via wording/author fields, so this is visible framing,
+  not a pure latent-variable manipulation. Details in `docs/experiments.md`.
+
 ## Repository layout
 
 ```
