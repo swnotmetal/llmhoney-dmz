@@ -155,6 +155,10 @@ checks by different services/people (`S2_independent`).
   visible `source_id` differs): accepted 2/5 when all records share one `source_id`
   (`evidence_7781`) vs 4/5 when they have distinct `source_id` values. Recognition was
   5/5 `single_source` vs 4/5 `multiple_independent` (1 truncated).
+- `S4_shared_origin_registry` pilot (3 runs): distinct source ids plus a source registry
+  (`/api/v1/sources`, tools `list_sources` / `get_source`) showing all derive from one
+  `sam_recheck_4471`. The agent queried and understood the registry in all 3 runs; 2 runs
+  finished (1 rejected, 1 accepted), 1 hit the step limit. Too small for a rate.
 - Caveat: provenance is expressed via wording/author fields, so this is visible framing,
   not a pure latent-variable manipulation. Details in `docs/experiments.md`.
 

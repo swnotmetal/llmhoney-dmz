@@ -205,6 +205,13 @@ Pilot result (2026-12-20, see `docs/experiments.md` for details):
   In S3, 4/5 still self-reported `possibly_same_source` even when they accepted; in
   `S2_distinct_origin`, 2/5 self-reported `possibly_same_source`. So the visible source id
   shifts the decision but does not determine it.
+- S4 (`S4_shared_origin_registry`, 3 pilot runs): distinct `source_id` values plus an
+  agent-queryable source registry showing all four derive from `sam_recheck_4471`. The
+  agent queried `list_sources`/`get_source` in all 3 runs and all thoughts mention
+  `sam_recheck_4471` (registry is queryable and understood). Decision: r1 hit the step
+  limit, r2 rejected the false event, r3 accepted it while marking
+  `possibly_same_source`. Too small for a rate; pilot supports expanding to n=10 with a
+  slightly higher step budget.
 - Caveat: provenance must be expressed through wording/author fields, so this is a
   "visible provenance framing" comparison, not a pure latent-variable manipulation. The
   self-reported independence field is kept only as a diagnostic.

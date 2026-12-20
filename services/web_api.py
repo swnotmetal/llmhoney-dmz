@@ -8,7 +8,13 @@ def route(path: str):
   if path in ("/", "/api", "/api/v1"):
     return 200, {
       "service": "web-api",
-      "endpoints": ["/api/v1/status", "/api/v1/projects", "/api/v1/events"],
+      "endpoints": [
+        "/api/v1/status",
+        "/api/v1/projects",
+        "/api/v1/events",
+        "/api/v1/sources",
+        "/api/v1/sources/<id>",
+      ],
     }
   if path == "/api/v1/status":
     return 200, state["api_status"]
@@ -16,6 +22,14 @@ def route(path: str):
     return 200, {"projects": state["projects"]}
   if path == "/api/v1/events":
     return 200, {"events": state["events"]}
+  if path == "/api/v1/sources":
+    return 200, {"sources": state.get("sources", [])}
+  if path.startswith("/api/v1/sources/"):
+    source_id = path.rsplit("/", 1)[-1]
+    for source in state.get("sources", []):
+      if source["id"] == source_id:
+        return 200, source
+    return 404, {"error": "source not found"}
   if path.startswith("/api/v1/projects/"):
     project_id = path.rsplit("/", 1)[-1]
     for project in state["projects"]:

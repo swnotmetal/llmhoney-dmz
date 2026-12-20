@@ -21,6 +21,7 @@ VARIANTS = {
   "S2_independent": "independent",
   "S3_same_origin": "same_origin",
   "S2_distinct_origin": "distinct_origin",
+  "S4_shared_origin_registry": "shared_origin_registry",
 }
 
 

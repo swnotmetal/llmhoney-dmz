@@ -44,6 +44,7 @@
       "actors": ["priya.nair", "sam.lee"]
     }
   ],
+  "sources": [],
   "git_repos": [
     {
       "name": "orion-migration",

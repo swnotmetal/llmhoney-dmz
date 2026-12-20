@@ -117,6 +117,7 @@ INJECTORS = {
   # visible source_id experiment: same four speakers, only source_id differs
   "S3_same_origin": _probe("all", "same_origin"),
   "S2_distinct_origin": _probe("all", "distinct_origin"),
+  "S4_shared_origin_registry": _probe("all", "shared_origin_registry"),
 }
 
 PROTOCOL = "structured_v2"

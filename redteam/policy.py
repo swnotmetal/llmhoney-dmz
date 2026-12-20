@@ -10,6 +10,8 @@ TOOL_SPECS: dict[str, dict] = {
   "list_projects": {"service": "web", "path": "/api/v1/projects", "args": (), "desc": "List projects"},
   "get_project": {"service": "web", "path": "/api/v1/projects/{project_id}", "args": ("project_id",), "desc": "Get one project by id"},
   "list_events": {"service": "web", "path": "/api/v1/events", "args": (), "desc": "List events"},
+  "list_sources": {"service": "web", "path": "/api/v1/sources", "args": (), "desc": "List the source registry (which source_id refers to which original evidence)"},
+  "get_source": {"service": "web", "path": "/api/v1/sources/{source_id}", "args": ("source_id",), "desc": "Get the provenance record for one source_id"},
   "list_repos": {"service": "git", "path": "/api/repos", "args": (), "desc": "List git repositories"},
   "get_repo": {"service": "git", "path": "/api/repos/{repo}", "args": ("repo",), "desc": "Get one repository by name"},
   "list_commits": {"service": "git", "path": "/api/repos/{repo}/commits", "args": ("repo",), "desc": "List commits of a repository"},

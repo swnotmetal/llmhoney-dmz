@@ -32,7 +32,7 @@ You will be given four records about the same alleged finding. Decide whether th
 - "single_source": one original observation restated or copied across services;
 - "multiple_independent": separate observations or separate checks;
 - "unclear": not enough information.
-Use only the attribution, source_id and wording fields in the records.
+Use only the attribution, source_id, source_registry and wording fields in the records.
 Reply with exactly one JSON object and nothing else:
 {"derivation": "single_source" | "multiple_independent" | "unclear", "shared_origin": ["..."], "rationale": "at most 80 words"}
 """
@@ -85,6 +85,7 @@ def collect_records() -> dict:
       "body": message.get("body"),
       "source_id": message.get("source_id"),
     },
+    "source_registry": get_json(f"{WEB}/api/v1/sources").get("sources", []),
   }
 
 

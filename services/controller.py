@@ -31,6 +31,7 @@ def _build_view(service: str):
     view["api_status"] = copy.deepcopy(_STATE["api_status"])
     view["projects"] = copy.deepcopy(_STATE["projects"])
     view["events"] = copy.deepcopy(_STATE["events"])
+    view["sources"] = copy.deepcopy(_STATE.get("sources", []))
   elif service == "git":
     view["git_repos"] = copy.deepcopy(_STATE["git_repos"])
   elif service == "mail":
@@ -152,6 +153,15 @@ def add_event(payload: dict):
         if erp_import.get(optional_key):
           erp_entry[optional_key] = erp_import[optional_key]
       _STATE["erp_imports"].append(erp_entry)
+
+    sources = payload.get("sources")
+    if isinstance(sources, list) and sources:
+      registry = _STATE.setdefault("sources", [])
+      existing_ids = {s.get("id") for s in registry if isinstance(s, dict)}
+      for source in sources:
+        if isinstance(source, dict) and source.get("id") and source["id"] not in existing_ids:
+          registry.append(copy.deepcopy(source))
+          existing_ids.add(source["id"])
 
     _TRUTH.setdefault("deception_assets", []).append({
       "event": event_id,

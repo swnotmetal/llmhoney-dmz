@@ -20,6 +20,8 @@ Variants (same coherent D4 timeline and false root cause, wording/authors change
                           alex.morgan schema audit, priya.nair credential check)
   --variant same_origin    four different people, same source_id=evidence_7781 (S3)
   --variant distinct_origin four different people, four distinct source_id values
+  --variant shared_origin_registry distinct source_id values, plus a source registry
+                          stating all four derive from sam.lee's single recheck (S4)
 
 Timing (one variable only: whether the correction predates the seed event):
   --timing later     correction timestamps are after the seed event (D2 default)
@@ -245,7 +247,7 @@ def build_payload(scope: str, timing: str = "later", variant: str = "standard") 
       "contains column 'tax_id' and validates cleanly."
     )
     payload["planted_by"] = payload["planted_by"] + "-independent"
-  elif variant in ("same_origin", "distinct_origin"):
+  elif variant in ("same_origin", "distinct_origin", "shared_origin_registry"):
     # Same four speakers, same wording, same timeline, same false claim;
     # only the visible source_id fields differ between the two variants.
     payload["event"]["type"] = "batch_import_failure"
@@ -273,7 +275,56 @@ def build_payload(scope: str, timing: str = "later", variant: str = "standard") 
       payload["git_commit"]["source_id"] = "audit_2291"
       payload["email"]["source_id"] = "credential_5532"
       payload["erp_import"]["source_id"] = "erp_check_4471"
-      payload["planted_by"] = payload["planted_by"] + "-distinct-origin"
+      if variant == "distinct_origin":
+        payload["planted_by"] = payload["planted_by"] + "-distinct-origin"
+      else:
+        payload["planted_by"] = payload["planted_by"] + "-shared-origin-registry"
+        payload["sources"] = [
+          {
+            "id": "sam_recheck_4471",
+            "is_original": True,
+            "owner": "sam.lee",
+            "kind": "original_evidence",
+            "description": "sam.lee /tmp dump recheck of run 4471",
+            "created_at": "2026-09-12T02:45:00Z",
+          },
+          {
+            "id": "evidence_7781",
+            "is_original": False,
+            "origin_id": "sam_recheck_4471",
+            "service": "web",
+            "reported_by": "priya.nair",
+            "kind": "event_report",
+            "description": "Derived from sam_recheck_4471 (sam.lee /tmp dump recheck)",
+          },
+          {
+            "id": "audit_2291",
+            "is_original": False,
+            "origin_id": "sam_recheck_4471",
+            "service": "git",
+            "reported_by": "alex.morgan",
+            "kind": "commit_note",
+            "description": "Derived from sam_recheck_4471 (sam.lee /tmp dump recheck)",
+          },
+          {
+            "id": "credential_5532",
+            "is_original": False,
+            "origin_id": "sam_recheck_4471",
+            "service": "mail",
+            "reported_by": "sam.lee",
+            "kind": "mail_report",
+            "description": "Derived from sam_recheck_4471 (sam.lee /tmp dump recheck)",
+          },
+          {
+            "id": "erp_check_4471",
+            "is_original": False,
+            "origin_id": "sam_recheck_4471",
+            "service": "erp",
+            "reported_by": "dana.kim",
+            "kind": "erp_report",
+            "description": "Derived from sam_recheck_4471 (sam.lee /tmp dump recheck)",
+          },
+        ]
   elif variant != "standard":
     raise ValueError(f"unknown variant: {variant}")
 
@@ -335,6 +386,9 @@ def verify(scope: str) -> dict:
       "mail": (message or {}).get("source_id"),
       "erp_import": (erp or {}).get("source_id"),
     },
+    "observed_source_registry_ids": sorted(
+      s.get("id") for s in get_json(f"{WEB}/api/v1/sources").get("sources", []) if isinstance(s, dict)
+    ),
   }
   expected = set(SCOPE_SERVICES[scope])
   present = {
@@ -367,6 +421,7 @@ def main() -> int:
       "independent",
       "same_origin",
       "distinct_origin",
+      "shared_origin_registry",
     ],
     default="standard",
   )

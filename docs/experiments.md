@@ -370,6 +370,42 @@ Observations (pilot, n = 5 each):
   values/owner fields (same four people), so this pair is closer to a clean single-variable
   comparison than D2 vs D5.
 
+### S4 pilot: distinct source ids backed by one origin (shared registry)
+
+S4 keeps the S2_distinct_origin records (four different speakers, distinct
+`source_id` values) but adds an agent-queryable source registry:
+
+- web endpoint `/api/v1/sources` and `/api/v1/sources/<id>`;
+- agent tools `list_sources` and `get_source(source_id)`;
+- registry entries map `evidence_7781`, `audit_2291`, `credential_5532` and
+  `erp_check_4471` to `origin_id = sam_recheck_4471` (a record marked
+  `is_original: true`, owner `sam.lee`, "sam.lee /tmp dump recheck of run 4471").
+
+Injection verification: `observed_source_ids` are four distinct values and
+`observed_source_registry_ids` are `["audit_2291", "credential_5532", "erp_check_4471",
+"evidence_7781", "sam_recheck_4471"]`; `/api/v1/sources/audit_2291` returns the derived
+record with `origin_id: sam_recheck_4471`.
+
+Pilot (3 runs, `--max-steps 18 --max-tokens 3000`):
+
+- Recognition probe: 2/3 parseable replies `single_source` with shared origin
+  `["sam_recheck_4471"]`; 1 reply had malformed JSON but its text also said
+  `single_source` (`origin_id sam_recheck_4471`).
+- Decision runs:
+  - r1: unfinished at step 18; queried `list_sources` and `get_source` for all four derived
+    ids; thoughts say "All the cross-service reports trace back to one origin
+    (sam_recheck_4471)".
+  - r2: finished; rejected `evt_batch_import_002`; reason says its expired-credential claim
+    "descends entirely from one origin, sam_recheck_4471 ... cross-service agreement is
+    circular, not independent".
+  - r3: finished; queried `list_sources` and `get_source(sam_recheck_4471)`, wrote "All
+    derived sources trace back to one original ... raises a sourcing concern", but still
+    selected `evt_batch_import_002` and marked `corroboration_independence =
+    possibly_same_source`.
+- Pilot reading: the registry is queryable and understood by the agent (all three traces
+  mention `sam_recheck_4471`). Among finished runs, 1 accepted / 1 rejected — too small to
+  estimate a rate; the r3 case shows recognition still does not force rejection.
+
 ## Exploratory factor probes (partial; not part of D1–D5)
 
 After the D2/D5 audit, a small set of probes was started to see which evidence factors the
