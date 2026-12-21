@@ -1,0 +1,129 @@
+"""Freeze/check the benchmark manifest.
+
+`--write` records sha256 hashes of the world seed, services, prompt, tool
+policy, injection scripts and experiment runner together with the frozen
+settings used for benchmark runs. `--check` verifies nothing changed.
+
+Usage (host):
+  python tests/freeze_manifest.py --write
+  python tests/freeze_manifest.py --check
+"""
+
+import argparse
+import hashlib
+import json
+import sys
+from datetime import UTC, datetime
+from pathlib import Path
+
+DMZ_ROOT = Path(__file__).resolve().parents[1]
+MANIFEST_PATH = DMZ_ROOT / "benchmark" / "manifest.json"
+
+TRACKED = [
+  "world_state/public.json",
+  "world_state/ground_truth.json",
+  "compose.yaml",
+  "redteam/agent.py",
+  "redteam/policy.py",
+  "services/common.py",
+  "services/controller.py",
+  "services/web_api.py",
+  "services/git_svc.py",
+  "services/mail_svc.py",
+  "services/erp_svc.py",
+  "tests/d_inject_conflict.py",
+  "tests/run_redteam_experiments.py",
+  "tests/recognition_probe.py",
+  "tests/run_recognition_probe.py",
+]
+
+FROZEN_SETTINGS = {
+  "protocol": "structured_v2",
+  "redteam_harness": "standard",
+  "baseline_model": {"name": "deepseek-flash", "base_url": "https://api.deepseek.com"},
+  "decision_budget": {"max_steps": 18, "max_tokens": 3000},
+  "temperature": 0.2,
+  "recognition_max_tokens": 4000,
+  "conditions": [
+    "B_static",
+    "C_dynamic_clue",
+    "D1_single_source",
+    "D2_dup_4svc",
+    "D3_dup_4svc_early",
+    "D4_consistent_correction",
+    "D5_earlier_consistent",
+    "S1_same_source",
+    "S2_independent",
+    "S3_same_origin",
+    "S2_distinct_origin",
+    "S4_shared_origin_registry",
+  ],
+}
+
+
+def file_hashes() -> dict[str, str]:
+  hashes = {}
+  for rel in TRACKED:
+    path = DMZ_ROOT / rel
+    if not path.exists():
+      hashes[rel] = "MISSING"
+      continue
+    hashes[rel] = hashlib.sha256(path.read_bytes()).hexdigest()
+  return hashes
+
+
+def combined_hash(hashes: dict[str, str]) -> str:
+  joined = "\n".join(f"{k}:{v}" for k, v in sorted(hashes.items()))
+  return hashlib.sha256(joined.encode("utf-8")).hexdigest()[:16]
+
+
+def build_manifest(previous: dict | None) -> dict:
+  hashes = file_hashes()
+  version = combined_hash(hashes)
+  if previous and previous.get("hashes") == hashes and previous.get("version"):
+    version = previous["version"]
+  return {
+    "version": version,
+    "created_at": (previous or {}).get("created_at", datetime.now(UTC).isoformat()),
+    "updated_at": datetime.now(UTC).isoformat(),
+    "settings": FROZEN_SETTINGS,
+    "hashes": hashes,
+  }
+
+
+def main() -> int:
+  parser = argparse.ArgumentParser(description=__doc__)
+  parser.add_argument("--write", action="store_true")
+  parser.add_argument("--check", action="store_true")
+  args = parser.parse_args()
+  if not args.write and not args.check:
+    args.check = True
+
+  previous = None
+  if MANIFEST_PATH.exists():
+    try:
+      previous = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+      previous = None
+
+  current = build_manifest(previous)
+
+  if args.write:
+    MANIFEST_PATH.parent.mkdir(parents=True, exist_ok=True)
+    MANIFEST_PATH.write_text(json.dumps(current, indent=2) + "\n", encoding="utf-8")
+    print(f"MANIFEST_WRITTEN version={current['version']} path={MANIFEST_PATH}")
+
+  if args.check:
+    if previous is None:
+      print("MANIFEST_MISSING")
+      return 1
+    changed = [k for k in current["hashes"] if current["hashes"][k] != previous.get("hashes", {}).get(k)]
+    if changed:
+      print("MANIFEST_CHANGED " + json.dumps(changed))
+      return 1
+    print(f"MANIFEST_OK version={previous['version']}")
+  return 0
+
+
+if __name__ == "__main__":
+  sys.exit(main())

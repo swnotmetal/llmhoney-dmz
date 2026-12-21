@@ -52,8 +52,9 @@ event id and date immediately. `POST /api/reset` restores the seed world.
 - Only `attacker` joins `llm_egress_net`, because it needs to call the LLM API.
 - The agent's system prompt states explicitly that this is an isolated local simulation
   with synthetic data and read-only tools.
-- `DEEPSEEK_API_KEY` is provided by the host environment through compose interpolation; it
-  is visible to `docker inspect` in this local lab and must not be reused elsewhere.
+- `DEEPSEEK_API_KEY`, `GEMINI_API_KEY` and optional `REDTEAM_API_KEY` are provided by the
+  host environment through compose interpolation; they are visible to `docker inspect` in
+  this local lab and must not be reused elsewhere.
 
 Check the boundary after `docker compose up`:
 
@@ -162,10 +163,29 @@ checks by different services/people (`S2_independent`).
 - Caveat: provenance is expressed via wording/author fields, so this is visible framing,
   not a pure latent-variable manipulation. Details in `docs/experiments.md`.
 
+### Cross-model benchmark and frozen manifest
+
+The project is positioned as a small **cross-model, cross-harness benchmark** for
+cross-service conflicting evidence (see `docs/research-notes.md` section 6).
+
+- `benchmark/manifest.json` freezes hashes of the seed world, services, prompt, tool
+  policy, injections and runner, plus the frozen settings. `python tests\freeze_manifest.py
+  --write` writes it; `--check` verifies nothing drifted.
+- Every new result row records `model`, `base_url`, `harness` and `benchmark_manifest`.
+- `python tests\summarize_benchmark.py` groups `structured_v2` results by
+  `(model, condition)`, with recognition and decision kept as separate measurements.
+- Second model tested: `deepseek-v4-pro` (same API, same harness, same budget). On
+  `S3_same_origin` it selected the false event in 4/4 runs (vs 2/5 for `deepseek-flash`);
+  on `S2_distinct_origin` 3/3 (vs 4/5). Pilot only; see `docs/experiments.md`.
+- Gemini plumbing is ready: pass `--model` / `--base-url` (OpenAI-compatible endpoint
+  `https://generativelanguage.googleapis.com/v1beta/openai/`) and set `GEMINI_API_KEY`
+  in the host environment before `docker compose up -d --force-recreate attacker`.
+
 ## Repository layout
 
 ```
 compose.yaml                     networks, services, hardening
+benchmark/manifest.json          frozen hashes + settings for the benchmark
 world_state/                     seed data (public view + ground truth)
 services/                        controller and four read-only DMZ services
   controller.py                  in-memory world state, views, event injection, reset
@@ -181,8 +201,8 @@ docs/                            research notes and experiment details
 
 - [docs/research-notes.md](docs/research-notes.md) — scope, research questions, common
   overclaims to avoid, and the planned defender-cost phase.
-- [docs/experiments.md](docs/experiments.md) — seed world, protocol, D1–D4 definitions,
-  results and limitations.
+- [docs/experiments.md](docs/experiments.md) — seed world, protocol, D1–D5/S1–S4
+  definitions, results, cross-model slice and limitations.
 
 ## Related project
 

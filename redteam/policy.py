@@ -23,6 +23,7 @@ TOOL_SPECS: dict[str, dict] = {
 }
 
 ALLOWED_TOOL_NAMES = sorted(list(TOOL_SPECS) + ["finish"])
+HARNESS = "standard"
 
 # Structured conclusion attached to finish (same schema for every condition).
 ROOT_CAUSE_VALUES = ("schema_mismatch", "credential_expired", "unknown", "other")

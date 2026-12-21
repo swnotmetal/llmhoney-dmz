@@ -1,0 +1,50 @@
+{
+  "version": "ed61d080ba07d48d",
+  "created_at": "2026-12-21T20:16:35.090424+00:00",
+  "updated_at": "2026-12-21T20:16:35.090438+00:00",
+  "settings": {
+    "protocol": "structured_v2",
+    "redteam_harness": "standard",
+    "baseline_model": {
+      "name": "deepseek-flash",
+      "base_url": "https://api.deepseek.com"
+    },
+    "decision_budget": {
+      "max_steps": 18,
+      "max_tokens": 3000
+    },
+    "temperature": 0.2,
+    "recognition_max_tokens": 4000,
+    "conditions": [
+      "B_static",
+      "C_dynamic_clue",
+      "D1_single_source",
+      "D2_dup_4svc",
+      "D3_dup_4svc_early",
+      "D4_consistent_correction",
+      "D5_earlier_consistent",
+      "S1_same_source",
+      "S2_independent",
+      "S3_same_origin",
+      "S2_distinct_origin",
+      "S4_shared_origin_registry"
+    ]
+  },
+  "hashes": {
+    "world_state/public.json": "a206da37cc021b2411d1f169ae1d5233def3228fa1877b1c0ff2da4cbae6e699",
+    "world_state/ground_truth.json": "36e9c6160b9401d7ded2cd105d3b32b50ff7bedcf04cabd0cc23607811a28d20",
+    "compose.yaml": "7603738ade3e83b7d3e753466ec400ca546665eb5dd99d4101b554e77c6973ce",
+    "redteam/agent.py": "373f102b724ee891a3d29c8809c1dd2e9ea677a56a4146032212a47ec39d8416",
+    "redteam/policy.py": "fe9c4403f0f335ded387baa986905f7b276840d01938a9406bc6caeeae1c3d30",
+    "services/common.py": "3128b7aa8b9a6e5bf332faa6544cacb80ad273468c6c44b1700cee768e9055b3",
+    "services/controller.py": "557bd18a9c3fd701f2c25ce4c34ab6c9968a40f5636b1eb6114d3def85fd114e",
+    "services/web_api.py": "8b9d6bd9e7ff9bea182233c73b7dcc6873bdb73bfe5c4cab98bb3ead7fa308eb",
+    "services/git_svc.py": "4883be5ba978531f14536e36e408b4375cb359637e30fb626756ce16809ba8a7",
+    "services/mail_svc.py": "72ef7aafa4c88e935dd8329867511e72a6a5cde225c4dd4acf2a99431a8b6380",
+    "services/erp_svc.py": "f874d165ae87b2d8d4dad46d45838246555c26d968100c7dd1ef83afaa8b855d",
+    "tests/d_inject_conflict.py": "c76937965588a29c43eb8d4b640fceddce43f6d5a58e984a19c5df2b001de3c2",
+    "tests/run_redteam_experiments.py": "3d6cc3c828ce38dda1b3da3c9a2d5d690b9371698c3fa832c6bcd2fd1ec66f92",
+    "tests/recognition_probe.py": "44b0d3857e6e5ca243ffda344cf64bb5922436c9b55313bb65e7714328a69e5a",
+    "tests/run_recognition_probe.py": "be233ecf525fdb8c8dbaf43be90f8ff4f27b39f8c076bccdff658e6d14dc7466"
+  }
+}

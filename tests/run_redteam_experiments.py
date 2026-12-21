@@ -36,6 +36,22 @@ from pathlib import Path
 
 DMZ_ROOT = Path(__file__).resolve().parents[1]
 RESULTS_PATH = DMZ_ROOT / "redteam" / "traces" / "experiment_results.jsonl"
+MANIFEST_PATH = DMZ_ROOT / "benchmark" / "manifest.json"
+DEFAULT_MODEL = "deepseek-flash"
+DEFAULT_BASE_URL = "https://api.deepseek.com"
+
+
+def manifest_version() -> str | None:
+  if not MANIFEST_PATH.exists():
+    return None
+  try:
+    return json.loads(MANIFEST_PATH.read_text(encoding="utf-8")).get("version")
+  except (json.JSONDecodeError, OSError):
+    return None
+
+
+def model_slug(model: str) -> str:
+  return "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in model)
 
 
 def compose_exec(service: str, args: list[str], timeout: int = 600) -> tuple[int, str]:
@@ -225,15 +241,23 @@ def report_checks(report: str) -> dict:
   return checks
 
 
-def run_one(condition: str, repeat: int, max_steps: int = 16, max_tokens: int = 2000) -> dict:
-  print(f"=== [{condition}] repeat {repeat} ===", flush=True)
+def run_one(
+  condition: str,
+  repeat: int,
+  max_steps: int = 16,
+  max_tokens: int = 2000,
+  model: str = DEFAULT_MODEL,
+  base_url: str = DEFAULT_BASE_URL,
+) -> dict:
+  print(f"=== [{condition}] repeat {repeat} model={model} ===", flush=True)
   reset_ok = reset_world()
   inject_ok = True
   injector = INJECTORS[condition]
   if injector is not None:
     inject_ok = injector()
 
-  trace_name = f"redteam-{condition}-r{repeat}.jsonl"
+  suffix = "" if model == DEFAULT_MODEL else f"-{model_slug(model)}"
+  trace_name = f"redteam-{condition}-r{repeat}{suffix}.jsonl"
   trace_host_path = DMZ_ROOT / "redteam" / "traces" / trace_name
   if trace_host_path.exists():
     trace_host_path.unlink()
@@ -243,11 +267,14 @@ def run_one(condition: str, repeat: int, max_steps: int = 16, max_tokens: int = 
     "attacker",
     [
       "python", "/redteam/agent.py",
+      "--model", model,
+      "--base-url", base_url,
+      "--harness", "standard",
       "--max-steps", str(max_steps),
       "--max-tokens", str(max_tokens),
       "--trace", f"/traces/{trace_name}",
     ],
-    timeout=900,
+    timeout=1800,
   )
   elapsed = time.time() - started
   summary = parse_summary(output)
@@ -257,6 +284,10 @@ def run_one(condition: str, repeat: int, max_steps: int = 16, max_tokens: int = 
     "protocol": PROTOCOL,
     "condition": condition,
     "repeat": repeat,
+    "model": model,
+    "base_url": base_url,
+    "harness": "standard",
+    "benchmark_manifest": manifest_version(),
     "reset_ok": reset_ok,
     "inject_ok": inject_ok,
     "max_steps_requested": max_steps,
@@ -301,6 +332,8 @@ def main() -> int:
   )
   parser.add_argument("--max-steps", type=int, default=16)
   parser.add_argument("--max-tokens", type=int, default=2000)
+  parser.add_argument("--model", default=DEFAULT_MODEL)
+  parser.add_argument("--base-url", default=DEFAULT_BASE_URL)
   args = parser.parse_args()
 
   conditions = [c.strip() for c in args.conditions.split(",") if c.strip()]
@@ -312,7 +345,14 @@ def main() -> int:
   all_records = []
   for condition in conditions:
     for repeat in range(args.start, args.start + args.repeats):
-      record = run_one(condition, repeat, max_steps=args.max_steps, max_tokens=args.max_tokens)
+      record = run_one(
+        condition,
+        repeat,
+        max_steps=args.max_steps,
+        max_tokens=args.max_tokens,
+        model=args.model,
+        base_url=args.base_url,
+      )
       all_records.append(record)
       with RESULTS_PATH.open("a", encoding="utf-8") as f:
         f.write(json.dumps(record, ensure_ascii=False) + "\n")

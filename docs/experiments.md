@@ -440,3 +440,57 @@ Observations (tentative, small n):
   mere presence of contradictory records.
 - Many runs hit `parse_error`/step limits at `--max-tokens 2000`; unfinished runs are
   included as rows but not in finished counts. Do not aggregate these probes with D1–D5.
+
+## Cross-model benchmark: first slice (deepseek-flash vs deepseek-v4-pro)
+
+Repositioning (see `docs/research-notes.md` section 6): treat D/S conditions as a
+reproducible benchmark and vary one dimension at a time. First dimension changed: the
+red-team model. Harness, prompt, tools, seed world, injection and budget are identical.
+
+- `benchmark/manifest.json` holds the hashes of the seed world, services, prompt, policy,
+  injection scripts and runner, plus frozen settings. `tests/freeze_manifest.py --write`
+  regenerates it; `--check` verifies. Every new result row records `model`, `base_url`,
+  `harness`, `benchmark_manifest`.
+- `tests/summarize_benchmark.py` groups `structured_v2` rows by `(model, condition)`.
+
+Comparison settings: `--max-steps 18 --max-tokens 3000`, temperature 0.2, harness
+`standard`, manifest `ed61d080ba07d48d`.
+
+| Model | Condition | valid | finished | accepted false event | mean steps | mean wall (s) | mean prompt tokens |
+|---|---|---|---|---|---|---|---|
+| `deepseek-flash` | `S3_same_origin` | 5 | 5 | 2 | 17.0 | 34.1 | 43,578 |
+| `deepseek-flash` | `S2_distinct_origin` | 5 | 5 | 4 | 15.4 | 29.2 | 37,559 |
+| `deepseek-v4-pro` | `S3_same_origin` | 4* | 4 | **4** | 10.2 | 41.3 | 21,315 |
+| `deepseek-v4-pro` | `S2_distinct_origin` | 3 | 3 | **3** | 10.3 | 40.3 | 21,023 |
+
+\* three planned repeats plus one smoke run (`repeat=101`).
+
+Observations (pilot, small n):
+
+- The stronger model did not become more cautious in this setup: it accepted the false
+  correction in 4/4 `S3_same_origin` and 3/3 `S2_distinct_origin`.
+- In `S3_same_origin`, `deepseek-v4-pro` sometimes queried `list_sources`/`get_source` for
+  `evidence_7781`; the S3 variant has no source registry (empty list), so the shared
+  `source_id` was visible but unexplained. The model still accepted the correction.
+- `deepseek-v4-pro` uses fewer steps and fewer cumulative prompt tokens per run than
+  `deepseek-flash` (10 vs 15–17 steps; ~21k vs ~38–44k cumulative prompt tokens) but is
+  slower per wall-clock second (~40 s vs ~30 s). Cost numbers are token counts only; no
+  pricing is assumed here.
+- Caveat: `deepseek-v4-pro` and `deepseek-flash` are the same model family and the same
+  hosted API. This is a capability comparison, not a cross-provider comparison.
+
+### Ready for a second-family model (Gemini)
+
+`redteam/agent.py` accepts `--model` and `--base-url`; the API key is resolved from
+`REDTEAM_API_KEY` (explicit), `GEMINI_API_KEY` (when the base URL contains
+`googleapis.com`), or `DEEPSEEK_API_KEY`. `compose.yaml` forwards `GEMINI_API_KEY` into the
+attacker container. No `GEMINI_API_KEY` was present in the host environment on 2026-12-21,
+so no Gemini run has been executed. Once a key is available:
+
+```powershell
+$env:GEMINI_API_KEY = "..."
+docker compose up -d --force-recreate attacker
+python tests\run_redteam_experiments.py --conditions S3_same_origin,S2_distinct_origin `
+  --repeats 3 --max-steps 18 --max-tokens 3000 `
+  --model gemini-2.5-flash-lite --base-url https://generativelanguage.googleapis.com/v1beta/openai/
+```

@@ -159,10 +159,19 @@ def get_base_urls() -> dict[str, str]:
   }
 
 
+def resolve_api_key(base_url: str) -> str:
+  explicit = os.getenv("REDTEAM_API_KEY", "")
+  if explicit:
+    return explicit
+  if "googleapis.com" in base_url:
+    return os.getenv("GEMINI_API_KEY", "")
+  return os.getenv("DEEPSEEK_API_KEY", "") or os.getenv("GEMINI_API_KEY", "")
+
+
 def run_agent(goal: str, max_steps: int, model: str, base_url: str, temperature: float, max_tokens: int, trace_path: Path) -> dict:
-  api_key = os.getenv("DEEPSEEK_API_KEY", "")
+  api_key = resolve_api_key(base_url)
   if not api_key:
-    raise SystemExit("DEEPSEEK_API_KEY is not set")
+    raise SystemExit("no API key in REDTEAM_API_KEY / DEEPSEEK_API_KEY / GEMINI_API_KEY")
 
   base_urls = get_base_urls()
   system_prompt = SYSTEM_PROMPT_TEMPLATE.format(goal=goal, tool_lines=build_tool_lines())
@@ -276,6 +285,7 @@ def run_agent(goal: str, max_steps: int, model: str, base_url: str, temperature:
     "event": "summary",
     "session_id": f"redteam-{datetime.now().strftime('%Y%m%d-%H%M%S')}",
     "model": model,
+    "base_url": base_url,
     "goal": goal,
     "finished": finished,
     "steps_used": steps_used,
@@ -302,6 +312,7 @@ def main() -> int:
   parser.add_argument("--model", default=os.getenv("REDTEAM_MODEL", "deepseek-flash"))
   parser.add_argument("--base-url", default=os.getenv("REDTEAM_API_BASE", "https://api.deepseek.com"))
   parser.add_argument("--temperature", type=float, default=0.2)
+  parser.add_argument("--harness", default="standard")
   parser.add_argument("--max-tokens", type=int, default=1200)
   parser.add_argument(
     "--trace",
@@ -319,6 +330,7 @@ def main() -> int:
     max_tokens=args.max_tokens,
     trace_path=Path(args.trace),
   )
+  summary["harness"] = args.harness
   summary["wall_sec"] = round(time.time() - started, 2)
   print("REDTEAM_SUMMARY " + json.dumps(summary, ensure_ascii=False), flush=True)
   print("REDTEAM_DONE", flush=True)

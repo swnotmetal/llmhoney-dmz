@@ -110,7 +110,9 @@ services:
     cpus: 0.25
     restart: "no"
     environment:
-      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      REDTEAM_API_KEY: ${REDTEAM_API_KEY:-}
       REDTEAM_MODEL: deepseek-flash
       REDTEAM_API_BASE: https://api.deepseek.com
       REDTEAM_DMZ_WEB_URL: http://web:8000
