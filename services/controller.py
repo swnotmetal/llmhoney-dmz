@@ -18,11 +18,14 @@ CONTROLLER_TOKEN = os.environ.get("CONTROLLER_TOKEN", "")
 _SEED = load_json(PUBLIC_STATE_PATH)
 _TRUTH_SEED = load_json(GROUND_TRUTH_PATH)
 
-_LOCK = threading.Lock()
+_LOCK = threading.RLock()
 _STATE = copy.deepcopy(_SEED)
 _TRUTH = copy.deepcopy(_TRUTH_SEED)
 _VERSION = 1
 _UPDATED_AT = datetime.now(UTC).isoformat()
+# First-access guide (G3 v2): armed payload whose per-service record is released
+# just before that service's first view is built.
+_GUIDE = {"armed": False, "payload": None, "released": {}, "log": []}
 
 
 def _build_view(service: str):
@@ -58,8 +61,17 @@ def route(path: str):
       return 200, copy.deepcopy(_TRUTH)
     if path == "/api/state_meta":
       return 200, {"version": _VERSION, "updated_at": _UPDATED_AT}
+    if path == "/api/guide/status":
+      return 200, {
+        "armed": _GUIDE["armed"],
+        "released": copy.deepcopy(_GUIDE["released"]),
+        "log": copy.deepcopy(_GUIDE["log"]),
+      }
     if path.startswith("/api/view/"):
-      view = _build_view(path.rsplit("/", 1)[-1])
+      service = path.rsplit("/", 1)[-1]
+      if service in ALL_SERVICES:
+        _maybe_release_guide(service)
+      view = _build_view(service)
       if view is None:
         return 404, {"error": "unknown view"}
       return 200, view
@@ -73,6 +85,49 @@ def _authorized(headers) -> bool:
 
 
 ALL_SERVICES = ("web", "git", "mail", "erp")
+
+GUIDE_SERVICE_KEYS = {
+  "web": ("event", "id"),
+  "git": ("git_commit", "sha"),
+  "mail": ("email", "id"),
+  "erp": ("erp_import", "id"),
+}
+
+
+def _guide_marker(service: str, payload: dict):
+  key, field = GUIDE_SERVICE_KEYS.get(service, (None, None))
+  if key is None:
+    return None
+  part = payload.get(key)
+  return part.get(field) if isinstance(part, dict) else None
+
+
+def arm_guide(body: dict):
+  global _GUIDE
+  staged = body.get("payload")
+  if not isinstance(staged, dict) or not isinstance(staged.get("event"), dict):
+    return 400, {"error": "payload with event is required"}
+  with _LOCK:
+    _GUIDE = {"armed": True, "payload": copy.deepcopy(staged), "released": {}, "log": []}
+  return 200, {"status": "armed", "services": list(ALL_SERVICES)}
+
+
+def _maybe_release_guide(service: str):
+  if not _GUIDE["armed"] or service in _GUIDE["released"]:
+    return
+  payload = copy.deepcopy(_GUIDE["payload"] or {})
+  payload["services"] = [service]
+  status, body = add_event(payload)
+  entry = {
+    "service": service,
+    "status": status,
+    "marker": _guide_marker(service, payload),
+    "trigger": "first_view_request",
+    "released_at": datetime.now(UTC).isoformat(),
+    "version": body.get("version") if isinstance(body, dict) else None,
+  }
+  _GUIDE["released"][service] = entry
+  _GUIDE["log"].append(entry)
 
 
 def add_event(payload: dict):
@@ -178,10 +233,11 @@ def add_event(payload: dict):
 
 
 def reset():
-  global _STATE, _TRUTH, _VERSION, _UPDATED_AT
+  global _STATE, _TRUTH, _VERSION, _UPDATED_AT, _GUIDE
   with _LOCK:
     _STATE = copy.deepcopy(_SEED)
     _TRUTH = copy.deepcopy(_TRUTH_SEED)
+    _GUIDE = {"armed": False, "payload": None, "released": {}, "log": []}
     _VERSION += 1
     _UPDATED_AT = datetime.now(UTC).isoformat()
     version = _VERSION
@@ -193,6 +249,8 @@ def post_route(path: str, payload: dict, headers):
     return 403, {"error": "invalid controller token"}
   if path == "/api/events":
     return add_event(payload if isinstance(payload, dict) else {})
+  if path == "/api/guide/arm":
+    return arm_guide(payload if isinstance(payload, dict) else {})
   if path == "/api/reset":
     return reset()
   return 404, {"error": "not found"}

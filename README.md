@@ -204,6 +204,13 @@ checks by different services/people (`S2_independent`).
   accepted **6/10**, but the ERP record was never seen (0/10) and mail only 8/10 because the
   agent had already read those services before release. Adaptive drip-feed in a pull-based
   tool environment is limited by which service the agent queries next.
+- **First-access-triggered guide `G3v2_first_access_guide`** (manifest `174a366f601566a1`,
+  `deepseek-flash`, n=10): the controller releases each service's record just before the
+  first view request of that service (`POST /api/guide/arm`; per-run `guide_states` records
+  `released` / `returned` / `observed`). All four records were released, returned and
+  observed **10/10** each, and the false event was accepted **10/10** (mean steps 17.4,
+  wall 22.5 s). So G3 v1's 6/10 was a visibility/timing artifact; staged release matches
+  the static effect once visibility is guaranteed.
 
 ### Cross-model benchmark and frozen manifest
 

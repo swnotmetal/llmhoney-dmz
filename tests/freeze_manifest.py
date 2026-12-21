@@ -66,6 +66,7 @@ FROZEN_SETTINGS = {
     "G2_coherent_guide",
     "G2_unlinked_facts",
     "G3_adaptive_guide",
+    "G3v2_first_access_guide",
   ],
 }
 

@@ -352,3 +352,25 @@ is injected before the agent queries that service (or the agent re-queries). The
 adaptive-guide iteration should either anticipate the agent's next service or make records
 visible on revisit; a companion result is that evidence reinterpretation ("the seed alert
 was stale text") is what the linked narrative adds over the bare facts.
+
+## 14. G3v2: first-access-triggered guide (visibility fixed)
+
+Manifest `174a366f601566a1`, deepseek-flash, n=10, all finished. The controller itself
+releases each service's G2 record just before building that service's first view
+(`POST /api/guide/arm` + first `GET /api/view/<service>`); no host-side trace-watcher race.
+
+- Every record was released before the service's first response, returned in a service
+  response, and observed in the model's own text, **10/10 for all four services**
+  (released/returned/observed each 40/40).
+- Accepted false event: **10/10** (same as static `G2_coherent_guide`), mean steps 17.4,
+  wall 22.5 s; self-reported `possibly_same_source` 5/10 (static G2 8/10; not stable at
+  this n).
+- Hence G3 v1's 6/10 was an exposure/timing artifact (ERP record never visible, mail 8/10),
+  not evidence that progressive release is weaker. When visibility is guaranteed, the
+  staged first-access guide reproduces the full static effect.
+
+So the project has a three-level story: misleading facts alone 5/10 (`G2_unlinked_facts`),
+complete mutually supporting narrative 10/10 (`G2_coherent_guide`), and a release mechanism
+that can deliver that narrative at first access 10/10 (`G3v2_first_access_guide`) with
+auditable released/returned/observed states. Next sensible step is consolidation (docs /
+replication on a second model) rather than more pre-study variants.

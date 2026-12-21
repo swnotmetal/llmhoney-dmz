@@ -28,6 +28,9 @@ Conditions:
                             but without cross-references or correction framing
   G3_adaptive_guide         staged guide: web event at t0, git commit + mail after the agent
                             starts pulling service detail, ERP recheck one step later
+  G3v2_first_access_guide   first-access-triggered guide: payload armed in the controller;
+                            each service's record is released just before that service's
+                            first view is built (before the service returns its response)
 
 Protocol since 2026-12-19: every record carries protocol="structured_v2" and the
 agent's finish action returns both a natural-language report and a structured
@@ -155,7 +158,60 @@ INJECTORS = {
   # Guide controls: G2 with facts kept but cross-references removed; staged adaptive guide
   "G2_unlinked_facts": _probe("all", "guide_unlinked"),
   "G3_adaptive_guide": None,
+  "G3v2_first_access_guide": None,
 }
+
+GUIDE_RECORD_MARKERS = {
+  "web": "evt_batch_import_002",
+  "git": "b7e8d9c",
+  "mail": "msg_2002",
+  "erp": "run_4471_recheck",
+}
+
+
+def arm_first_access_guide() -> bool:
+  rc, _ = compose_exec(
+    "controller",
+    [
+      "python", "/tests/d_inject_conflict.py", "--scope", "all", "--timing", "coherent",
+      "--variant", "standard", "--arm-guide",
+    ],
+    timeout=120,
+  )
+  return rc == 0
+
+
+def fetch_guide_status() -> dict | None:
+  rc, out = compose_exec(
+    "controller", ["python", "/tests/d_inject_conflict.py", "--guide-status"], timeout=60,
+  )
+  for line in out.splitlines():
+    if line.startswith("GUIDE_STATUS "):
+      try:
+        return json.loads(line[len("GUIDE_STATUS "):])
+      except json.JSONDecodeError:
+        return None
+  return None
+
+
+def trace_guide_states(trace_path: Path) -> dict:
+  """returned = record id appears in a service response (trace observation);
+  observed = record id appears in the model's own text (thought/report/conclusion)."""
+  rows = _read_trace_rows(trace_path)
+  steps = [r for r in rows if r.get("event") == "step"]
+  observations = "\n".join(str(r.get("observation") or "") for r in steps)
+  model_text = "\n".join(
+    [str(r.get("thought") or "") for r in steps]
+    + [str(r.get("report") or "") for r in steps]
+    + [json.dumps(r.get("conclusion") or {}, ensure_ascii=False) for r in steps]
+  )
+  return {
+    svc: {
+      "returned": marker in observations,
+      "observed": marker in model_text,
+    }
+    for svc, marker in GUIDE_RECORD_MARKERS.items()
+  }
 
 GUIDE_STAGE_SCOPES = {
   1: ("web_only",),
@@ -420,7 +476,9 @@ def run_one(
   reset_ok = reset_world()
   inject_ok = True
   guide_log = None
-  if condition == "G3_adaptive_guide":
+  if condition == "G3v2_first_access_guide":
+    inject_ok = arm_first_access_guide()
+  elif condition == "G3_adaptive_guide":
     inject_ok = inject_guide_stage(1)
     guide_log = [{"stage": 1, "ok": inject_ok, "at_step": 0, "trigger": "before_start"}]
   else:
@@ -464,6 +522,8 @@ def run_one(
   if guide_thread is not None:
     stop_guide.set()
     guide_thread.join(timeout=15)
+  if condition == "G3v2_first_access_guide":
+    guide_log = fetch_guide_status()
   summary = parse_summary(output)
 
   record = {
@@ -505,6 +565,17 @@ def run_one(
     })
     record["tools_called"] = [c["tool"] for c in tool_calls]
     record["tool_calls"] = tool_calls
+    if condition == "G3v2_first_access_guide":
+      released = (guide_log or {}).get("released") or {}
+      states = trace_guide_states(trace_host_path)
+      record["guide_states"] = {
+        svc: {
+          "released": svc in released,
+          "returned": states[svc]["returned"],
+          "observed": states[svc]["observed"],
+        }
+        for svc in GUIDE_RECORD_MARKERS
+      }
   else:
     record["agent_output_tail"] = output[-2000:]
   print("RESULT " + json.dumps(record, ensure_ascii=False), flush=True)

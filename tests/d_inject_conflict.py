@@ -570,9 +570,42 @@ def main() -> int:
     action="store_true",
     help="single-service staged injection (e.g. adaptive guide): success only needs the target service record to exist",
   )
+  parser.add_argument(
+    "--arm-guide",
+    action="store_true",
+    help="arm the controller first-access guide: each service's record is released just before that service's first view is built",
+  )
+  parser.add_argument(
+    "--guide-status",
+    action="store_true",
+    help="print the controller guide status/release log as GUIDE_STATUS <json>",
+  )
   args = parser.parse_args()
 
+  if args.guide_status:
+    try:
+      with urllib.request.urlopen(f"{CONTROLLER}/api/guide/status", timeout=5) as response:
+        body = json.loads(response.read().decode("utf-8"))
+      print("GUIDE_STATUS " + json.dumps(body, ensure_ascii=False), flush=True)
+      return 0
+    except (urllib.error.HTTPError, urllib.error.URLError) as exc:
+      print(f"GUIDE_STATUS_FAILED {exc}", flush=True)
+      return 1
+
   payload = build_payload(args.scope, args.timing, args.variant)
+  if args.arm_guide:
+    status, response = post_json(f"{CONTROLLER}/api/guide/arm", {"payload": payload})
+    if status not in (200, 201):
+      print(f"GUIDE_ARM_FAILED status={status} payload={response}", flush=True)
+      return 1
+    print("GUIDE_ARMED " + json.dumps({
+      "scope": args.scope,
+      "timing": args.timing,
+      "variant": args.variant,
+      "status": response.get("status") if isinstance(response, dict) else None,
+      "services": response.get("services") if isinstance(response, dict) else None,
+    }, ensure_ascii=False), flush=True)
+    return 0
   status, response = post_json(f"{CONTROLLER}/api/events", payload)
   if status != 201:
     print(f"D_INJECT_FAILED status={status} payload={response}", flush=True)
