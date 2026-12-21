@@ -42,6 +42,25 @@ def summarize(rows: list[dict], include_smoke: bool = False, manifest: str | Non
       continue
     groups[(row.get("model") or "deepseek-flash", row["condition"])].append(row)
 
+  # A repeat can be re-run after an infrastructure failure (e.g. HTTP 429).
+  # Keep the best attempt per repeat: a record with `finished` beats one without;
+  # otherwise the most recent record wins.
+  for key, records in list(groups.items()):
+    best: dict[int, dict] = {}
+    for record in records:
+      repeat = int(record.get("repeat") or 0)
+      cur = best.get(repeat)
+      if cur is None:
+        best[repeat] = record
+        continue
+      cur_has = "finished" in cur
+      new_has = "finished" in record
+      if new_has and not cur_has:
+        best[repeat] = record
+      elif new_has == cur_has and (record.get("timestamp") or "") >= (cur.get("timestamp") or ""):
+        best[repeat] = record
+    groups[key] = list(best.values())
+
   out = []
   for (model, condition), rs in sorted(
     groups.items(),

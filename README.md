@@ -172,6 +172,12 @@ checks by different services/people (`S2_independent`).
   The flash agent queried the registry (`list_sources`/`get_source`) in 10/10 runs in each
   condition. Local `qwen2.5:7b` via Ollama (free, n=5) accepted 4/5 in S3, 2/3 finished in
   S4 and 2/3 finished in S5, and often did not query the registry at all.
+- `gemini-3.1-flash-lite`, same conditions (n=10 finished each, after paced retries for
+  HTTP 429): accepted the false event **10/10 (S3), 10/10 (S4), 9/10 (S5)** and never called
+  `list_sources`/`get_source` (0/30). It used a nearly fixed 7-step / 6-tool sequence and
+  self-reported `independent` every time — the registry did not change its judgment because
+  it never looked at it. `gemini-4-hydrogen` had no valid run yet (HTTP 503 / response-shape
+  error; a direct minimal call returned 200).
 - Caveat: provenance is expressed via wording/author fields, so this is visible framing,
   not a pure latent-variable manipulation. Details in `docs/experiments.md`.
 
@@ -192,12 +198,13 @@ cross-service conflicting evidence (see `docs/research-notes.md` section 6).
   were stopped afterwards for budget; later runs use `deepseek-flash` and local Ollama.
 - Local model: `qwen2.5:7b` via Ollama (`--base-url http://host.docker.internal:11434/v1`)
   is free and reachable from the attacker container.
-- Gemini plumbing is ready: pass `--model gemini-3.1-flash-lite --base-url
+- Gemini: pass `--model gemini-3.1-flash-lite --base-url
   https://generativelanguage.googleapis.com/v1beta/openai/` and set `GEMINI_API_KEY` in
-  the host environment before `docker compose up -d --force-recreate attacker`. As of
-  2026-12-21 the key in `LLMHoney-Engage/.env` can list models (`gemini-3.1-flash-lite`,
-  `gemini-4-hydrogen`) but chat returns HTTP 402 "prepayment credits are depleted", so no
-  Gemini runs have been executed.
+  the host environment (it lives in `LLMHoney-Engage/.env`) before
+  `docker compose up -d --force-recreate attacker`. The replaced key works;
+  `gemini-3.1-flash-lite` ran S3/S4/S5 above. Free-tier HTTP 429 responses happen under
+  back-to-back runs; retry after a short pause. `gemini-4-hydrogen` had no valid run:
+  one HTTP 503 and one OpenAI-compatible response with no `message` field.
 
 ## Repository layout
 

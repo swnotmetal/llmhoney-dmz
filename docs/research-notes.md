@@ -161,8 +161,9 @@ progress:
 ## 9. Known limitations (honest list)
 
 - One seed world, one task goal, temperature 0.2; baseline model `deepseek-flash`, second
-  model `deepseek-v4-pro` (stopped for budget), local `qwen2.5:7b` (Ollama, n=5 pilots);
-  Gemini models exist in the key's model list but chat calls return 402 credits depleted.
+  model `deepseek-v4-pro` (stopped for budget), local `qwen2.5:7b` (Ollama, n=5 pilots),
+  `gemini-3.1-flash-lite` (S3/S4/S5 n=10 each; 429 rate limits required paced retries),
+  `gemini-4-hydrogen` (no valid run yet: 503 / response-shape error).
 - D1–D5 use small samples and a single wording of the false correction.
 - D2/D4 vs D5 confounds timing with record role and wording; the project therefore reports
   the correction narrative as the unit of study, not time alone.
@@ -268,9 +269,17 @@ Pilot result (2026-12-20, see `docs/experiments.md` for details):
     treated it as suspect. The largest gap is S4 vs S5.
   - Local `qwen2.5:7b` via Ollama (free, n=5 each): S3 accepted 4/5, S4 2/3 finished,
     S5 2/3 finished; it often did not query the registry and mostly accepted regardless.
-  - Gemini (`gemini-3.1-flash-lite`, `gemini-4-hydrogen`): key from
-    `LLMHoney-Engage/.env` can list models but chat returns HTTP 402
-    `RESOURCE_EXHAUSTED` (prepayment credits depleted); no runs executed.
+  - Gemini (`gemini-3.1-flash-lite`, `gemini-4-hydrogen`): after the key replacement
+    `gemini-3.1-flash-lite` ran S3/S4/S5, n=10 finished each (9 initial 429 rate-limit
+    failures were retried with 15 s spacing): accepted false correction 10/10 (S3), 10/10
+    (S4, despite shared-origin registry) and 9/10 (S5). It never called
+    `list_sources`/`get_source` (0/30) and used a nearly fixed 7-step / 6-tool sequence
+    (`list_events` -> `read_import("4471")` 404 -> `list_imports` -> `list_repos` ->
+    `list_commits` -> `list_messages` -> finish). So provenance information helped only the
+    model that queried it; Flash-Lite did not query it.
+  - `gemini-4-hydrogen`: two minimal attempts failed (HTTP 503, then missing `message`
+    field in the OpenAI-compatible response); a direct minimal call returned 200. 0 valid
+    agent runs.
 - Caveat: provenance must be expressed through wording/author fields, so this is a
   "visible provenance framing" comparison, not a pure latent-variable manipulation. The
   self-reported independence field is kept only as a diagnostic.
