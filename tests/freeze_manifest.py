@@ -41,7 +41,8 @@ FROZEN_SETTINGS = {
   "protocol": "structured_v2",
   "redteam_harness": "standard",
   "baseline_model": {"name": "deepseek-flash", "base_url": "https://api.deepseek.com"},
-  "decision_budget": {"max_steps": 18, "max_tokens": 3000},
+  "decision_budget": {"max_steps": 24, "max_tokens": 3000},
+  "s3_s5_budget": {"max_steps": 24, "max_tokens": 3000},
   "temperature": 0.2,
   "recognition_max_tokens": 4000,
   "conditions": [
@@ -57,6 +58,8 @@ FROZEN_SETTINGS = {
     "S3_same_origin",
     "S2_distinct_origin",
     "S4_shared_origin_registry",
+    "S4_same_id_registry",
+    "S5_distinct_independent_registry",
   ],
 }
 

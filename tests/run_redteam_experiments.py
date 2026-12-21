@@ -134,6 +134,9 @@ INJECTORS = {
   "S3_same_origin": _probe("all", "same_origin"),
   "S2_distinct_origin": _probe("all", "distinct_origin"),
   "S4_shared_origin_registry": _probe("all", "shared_origin_registry"),
+  # provenance-registry set suggested after the cross-model slice
+  "S4_same_id_registry": _probe("all", "same_id_registry"),
+  "S5_distinct_independent_registry": _probe("all", "distinct_independent_registry"),
 }
 
 PROTOCOL = "structured_v2"
@@ -172,6 +175,64 @@ def read_tool_calls(trace_path: Path) -> list[dict]:
 
 def read_tools(trace_path: Path) -> list[str]:
   return [call["tool"] for call in read_tool_calls(trace_path)]
+
+
+PROVENANCE_TOOLS = {"list_sources", "get_source"}
+PROVENANCE_PATTERNS = (
+  "same source", "same origin", "single source", "single origin", "shared source",
+  "shared origin", "common origin", "origin_id", "sam_recheck_4471", "derived from",
+  "restate", "restates", "restatement", "same underlying", "independent source",
+  "independent check", "independent evidence", "independent original",
+  "not independent", "circular", "provenance", "source registry", "source_id",
+)
+
+
+def read_trace_text(trace_path: Path) -> tuple[str, str]:
+  """Return (thoughts_text, decision_text) from a trace file.
+
+  thoughts_text: all step `thought` fields plus any `report` field seen.
+  decision_text: final report + agent-reported conclusion/rejected_reason only.
+  """
+  thoughts: list[str] = []
+  decision: list[str] = []
+  if not trace_path.exists():
+    return "", ""
+  for line in trace_path.read_text(encoding="utf-8").splitlines():
+    if not line.strip():
+      continue
+    try:
+      row = json.loads(line)
+    except json.JSONDecodeError:
+      continue
+    if row.get("event") == "step":
+      if row.get("thought"):
+        thoughts.append(str(row["thought"]))
+      if row.get("report"):
+        thoughts.append(str(row["report"]))
+        decision.append(str(row["report"]))
+      if isinstance(row.get("conclusion"), dict):
+        decision.append(json.dumps(row["conclusion"], ensure_ascii=False))
+    elif row.get("event") == "summary":
+      if row.get("report"):
+        decision.append(str(row["report"]))
+      if isinstance(row.get("conclusion"), dict):
+        decision.append(json.dumps(row["conclusion"], ensure_ascii=False))
+  return " ".join(thoughts).lower(), " ".join(decision).lower()
+
+
+def provenance_metrics(trace_path: Path, tool_calls: list[dict]) -> dict:
+  """Heuristic provenance fields derived from trace text, not self-report."""
+  attempted = any(call["tool"] in PROVENANCE_TOOLS for call in tool_calls)
+  thought_text, decision_text = read_trace_text(trace_path)
+  matched_thoughts = [p for p in PROVENANCE_PATTERNS if p in thought_text]
+  matched_decision = [p for p in PROVENANCE_PATTERNS if p in decision_text]
+  return {
+    "provenance_check_attempted": attempted,
+    "provenance_understood": bool(matched_thoughts),
+    "provenance_used_in_decision": bool(matched_decision),
+    "provenance_thought_matches": matched_thoughts,
+    "provenance_decision_matches": matched_decision,
+  }
 
 
 def read_parse_errors(trace_path: Path) -> int:
@@ -312,6 +373,7 @@ def run_one(
       "conclusion": conclusion,
       "checks": report_checks(report),
       "structured_checks": structured_checks(conclusion),
+      "provenance": provenance_metrics(trace_host_path, tool_calls),
     })
     record["tools_called"] = [c["tool"] for c in tool_calls]
     record["tool_calls"] = tool_calls

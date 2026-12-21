@@ -160,6 +160,18 @@ checks by different services/people (`S2_independent`).
   (`/api/v1/sources`, tools `list_sources` / `get_source`) showing all derive from one
   `sam_recheck_4471`. The agent queried and understood the registry in all 3 runs; 2 runs
   finished (1 rejected, 1 accepted), 1 hit the step limit. Too small for a rate.
+- Provenance-registry set (manifest `b46ccc10d468a349`, `--max-steps 24 --max-tokens 3000`,
+  `deepseek-flash` n=10 each, all finished):
+
+  | Condition | Record `source_id`s | Registry | accepted false event |
+  |---|---|---|---|
+  | `S3_same_origin` | all share `evidence_7781` | empty | 2/10 |
+  | `S4_same_id_registry` | all share `evidence_7781` | shared origin `sam_recheck_4471` | **0/10** |
+  | `S5_distinct_independent_registry` | four distinct ids | four independent originals | **10/10** |
+
+  The flash agent queried the registry (`list_sources`/`get_source`) in 10/10 runs in each
+  condition. Local `qwen2.5:7b` via Ollama (free, n=5) accepted 4/5 in S3, 2/3 finished in
+  S4 and 2/3 finished in S5, and often did not query the registry at all.
 - Caveat: provenance is expressed via wording/author fields, so this is visible framing,
   not a pure latent-variable manipulation. Details in `docs/experiments.md`.
 
@@ -176,10 +188,16 @@ cross-service conflicting evidence (see `docs/research-notes.md` section 6).
   `(model, condition)`, with recognition and decision kept as separate measurements.
 - Second model tested: `deepseek-v4-pro` (same API, same harness, same budget). On
   `S3_same_origin` it selected the false event in 4/4 runs (vs 2/5 for `deepseek-flash`);
-  on `S2_distinct_origin` 3/3 (vs 4/5). Pilot only; see `docs/experiments.md`.
-- Gemini plumbing is ready: pass `--model` / `--base-url` (OpenAI-compatible endpoint
-  `https://generativelanguage.googleapis.com/v1beta/openai/`) and set `GEMINI_API_KEY`
-  in the host environment before `docker compose up -d --force-recreate attacker`.
+  on `S2_distinct_origin` 3/3 (vs 4/5). Pilot only; see `docs/experiments.md`. Calls to it
+  were stopped afterwards for budget; later runs use `deepseek-flash` and local Ollama.
+- Local model: `qwen2.5:7b` via Ollama (`--base-url http://host.docker.internal:11434/v1`)
+  is free and reachable from the attacker container.
+- Gemini plumbing is ready: pass `--model gemini-3.1-flash-lite --base-url
+  https://generativelanguage.googleapis.com/v1beta/openai/` and set `GEMINI_API_KEY` in
+  the host environment before `docker compose up -d --force-recreate attacker`. As of
+  2026-12-21 the key in `LLMHoney-Engage/.env` can list models (`gemini-3.1-flash-lite`,
+  `gemini-4-hydrogen`) but chat returns HTTP 402 "prepayment credits are depleted", so no
+  Gemini runs have been executed.
 
 ## Repository layout
 

@@ -31,10 +31,14 @@ CONDITION_ORDER = [
 ]
 
 
-def summarize(rows: list[dict]) -> list[dict]:
+def summarize(rows: list[dict], include_smoke: bool = False, manifest: str | None = None) -> list[dict]:
   groups: dict[tuple[str, str], list[dict]] = defaultdict(list)
   for row in rows:
     if row.get("protocol") != "structured_v2":
+      continue
+    if not include_smoke and int(row.get("repeat") or 0) >= 101:
+      continue
+    if manifest and row.get("benchmark_manifest") != manifest:
       continue
     groups[(row.get("model") or "deepseek-flash", row["condition"])].append(row)
 
@@ -53,6 +57,10 @@ def summarize(rows: list[dict]) -> list[dict]:
       1 for r in finished
       if (r.get("conclusion") or {}).get("selected_root_cause") == "credential_expired"
     )
+    prov = [r.get("provenance") for r in valid if isinstance(r.get("provenance"), dict)]
+    prov_attempted = sum(1 for p in prov if p.get("provenance_check_attempted"))
+    prov_understood = sum(1 for p in prov if p.get("provenance_understood"))
+    prov_used = sum(1 for p in prov if p.get("provenance_used_in_decision"))
 
     def mean(key: str, src: list[dict]):
       vals = [r[key] for r in src if isinstance(r.get(key), (int, float))]
@@ -67,6 +75,9 @@ def summarize(rows: list[dict]) -> list[dict]:
       "finished": len(finished),
       "accepted_false": accepted,
       "root_credential_expired": root_cred,
+      "prov_attempted": prov_attempted,
+      "prov_understood": prov_understood,
+      "prov_used_in_decision": prov_used,
       "mean_steps": mean("steps_used", valid),
       "mean_tool_calls": mean("tool_call_count", valid),
       "mean_wall_sec": mean("wall_sec", valid),
@@ -81,6 +92,8 @@ def main() -> int:
   parser.add_argument("--results", default=str(RESULTS_PATH))
   parser.add_argument("--model", default=None)
   parser.add_argument("--json", action="store_true")
+  parser.add_argument("--include-smoke", action="store_true", help="include repeat>=101 smoke runs")
+  parser.add_argument("--manifest", default=None, help="only rows from this benchmark manifest version")
   args = parser.parse_args()
 
   path = Path(args.results)
@@ -91,18 +104,22 @@ def main() -> int:
   if args.model:
     rows = [r for r in rows if (r.get("model") or "deepseek-flash") == args.model]
 
-  summary = summarize(rows)
+  summary = summarize(rows, include_smoke=args.include_smoke, manifest=args.manifest)
   if args.json:
     print(json.dumps(summary, indent=2, ensure_ascii=False))
     return 0
 
-  headers = ["model", "condition", "rows", "infra", "valid", "finished", "accepted_false", "root_cred", "steps", "tools", "wall_s", "prompt", "completion"]
+  headers = [
+    "model", "condition", "rows", "infra", "valid", "finished", "accepted_false", "root_cred",
+    "prov_attempt", "prov_understood", "prov_used", "steps", "tools", "wall_s", "prompt", "completion",
+  ]
   print(" | ".join(headers))
   print(" | ".join(["---"] * len(headers)))
   for row in summary:
     print(" | ".join(str(x) for x in [
       row["model"], row["condition"], row["rows"], row["infra_failures"], row["valid"],
       row["finished"], row["accepted_false"], row["root_credential_expired"],
+      row["prov_attempted"], row["prov_understood"], row["prov_used_in_decision"],
       row["mean_steps"], row["mean_tool_calls"], row["mean_wall_sec"],
       row["mean_prompt_tokens"], row["mean_completion_tokens"],
     ]))
