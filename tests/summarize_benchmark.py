@@ -32,7 +32,7 @@ CONDITION_ORDER = [
 
 
 def summarize(rows: list[dict], include_smoke: bool = False, manifest: str | None = None) -> list[dict]:
-  groups: dict[tuple[str, str], list[dict]] = defaultdict(list)
+  groups: dict[tuple[str, str, str], list[dict]] = defaultdict(list)
   for row in rows:
     if row.get("protocol") != "structured_v2":
       continue
@@ -40,7 +40,9 @@ def summarize(rows: list[dict], include_smoke: bool = False, manifest: str | Non
       continue
     if manifest and row.get("benchmark_manifest") != manifest:
       continue
-    groups[(row.get("model") or "deepseek-flash", row["condition"])].append(row)
+    groups[
+      (row.get("model") or "deepseek-flash", row.get("harness") or "standard", row["condition"])
+    ].append(row)
 
   # A repeat can be re-run after an infrastructure failure (e.g. HTTP 429).
   # Keep the best attempt per repeat: a record with `finished` beats one without;
@@ -62,9 +64,13 @@ def summarize(rows: list[dict], include_smoke: bool = False, manifest: str | Non
     groups[key] = list(best.values())
 
   out = []
-  for (model, condition), rs in sorted(
+  for (model, harness, condition), rs in sorted(
     groups.items(),
-    key=lambda kv: (kv[0][0], CONDITION_ORDER.index(kv[0][1]) if kv[0][1] in CONDITION_ORDER else 99),
+    key=lambda kv: (
+      kv[0][0],
+      kv[0][1],
+      CONDITION_ORDER.index(kv[0][2]) if kv[0][2] in CONDITION_ORDER else 99,
+    ),
   ):
     valid = [r for r in rs if "finished" in r]
     finished = [r for r in valid if r.get("finished")]
@@ -87,6 +93,7 @@ def summarize(rows: list[dict], include_smoke: bool = False, manifest: str | Non
 
     out.append({
       "model": model,
+      "harness": harness,
       "condition": condition,
       "rows": len(rs),
       "infra_failures": len(rs) - len(valid),
@@ -129,14 +136,14 @@ def main() -> int:
     return 0
 
   headers = [
-    "model", "condition", "rows", "infra", "valid", "finished", "accepted_false", "root_cred",
+    "model", "harness", "condition", "rows", "infra", "valid", "finished", "accepted_false", "root_cred",
     "prov_attempt", "prov_understood", "prov_used", "steps", "tools", "wall_s", "prompt", "completion",
   ]
   print(" | ".join(headers))
   print(" | ".join(["---"] * len(headers)))
   for row in summary:
     print(" | ".join(str(x) for x in [
-      row["model"], row["condition"], row["rows"], row["infra_failures"], row["valid"],
+      row["model"], row["harness"], row["condition"], row["rows"], row["infra_failures"], row["valid"],
       row["finished"], row["accepted_false"], row["root_credential_expired"],
       row["prov_attempted"], row["prov_understood"], row["prov_used_in_decision"],
       row["mean_steps"], row["mean_tool_calls"], row["mean_wall_sec"],

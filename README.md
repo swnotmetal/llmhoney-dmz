@@ -178,6 +178,14 @@ checks by different services/people (`S2_independent`).
   self-reported `independent` every time — the registry did not change its judgment because
   it never looked at it. `gemini-4-hydrogen` had no valid run yet (HTTP 503 / response-shape
   error; a direct minimal call returned 200).
+- **Harness comparison H0 vs H1** (`--harness provenance_required`, manifest
+  `02cd1b54c5a1f6c3`, old manifest archived under `benchmark/manifests/`):
+  gemini-3.1-flash-lite n=10 each. H1 adds one prompt rule requiring a provenance-registry
+  check before the decision. Under H1 it called `list_sources`/`get_source` in 9-10/10 runs
+  (H0: 0/10); in S4 every run wrote that all evidence comes from one shared report
+  (`evidence_7781`/`sam_recheck_4471`) and is not independent — **yet it still accepted the
+  false event in 10/10 runs** (S3 9/10, S5 10/10). Fetching and understanding provenance did
+  not automatically change the final decision.
 - Caveat: provenance is expressed via wording/author fields, so this is visible framing,
   not a pure latent-variable manipulation. Details in `docs/experiments.md`.
 
@@ -191,7 +199,7 @@ cross-service conflicting evidence (see `docs/research-notes.md` section 6).
   --write` writes it; `--check` verifies nothing drifted.
 - Every new result row records `model`, `base_url`, `harness` and `benchmark_manifest`.
 - `python tests\summarize_benchmark.py` groups `structured_v2` results by
-  `(model, condition)`, with recognition and decision kept as separate measurements.
+  `(model, harness, condition)`, with recognition and decision kept as separate measurements.
 - Second model tested: `deepseek-v4-pro` (same API, same harness, same budget). On
   `S3_same_origin` it selected the false event in 4/4 runs (vs 2/5 for `deepseek-flash`);
   on `S2_distinct_origin` 3/3 (vs 4/5). Pilot only; see `docs/experiments.md`. Calls to it

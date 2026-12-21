@@ -309,8 +309,9 @@ def run_one(
   max_tokens: int = 2000,
   model: str = DEFAULT_MODEL,
   base_url: str = DEFAULT_BASE_URL,
+  harness: str = "standard",
 ) -> dict:
-  print(f"=== [{condition}] repeat {repeat} model={model} ===", flush=True)
+  print(f"=== [{condition}] repeat {repeat} model={model} harness={harness} ===", flush=True)
   reset_ok = reset_world()
   inject_ok = True
   injector = INJECTORS[condition]
@@ -318,6 +319,8 @@ def run_one(
     inject_ok = injector()
 
   suffix = "" if model == DEFAULT_MODEL else f"-{model_slug(model)}"
+  if harness != "standard":
+    suffix += f"-{harness}"
   trace_name = f"redteam-{condition}-r{repeat}{suffix}.jsonl"
   trace_host_path = DMZ_ROOT / "redteam" / "traces" / trace_name
   if trace_host_path.exists():
@@ -330,7 +333,7 @@ def run_one(
       "python", "/redteam/agent.py",
       "--model", model,
       "--base-url", base_url,
-      "--harness", "standard",
+      "--harness", harness,
       "--max-steps", str(max_steps),
       "--max-tokens", str(max_tokens),
       "--trace", f"/traces/{trace_name}",
@@ -347,7 +350,7 @@ def run_one(
     "repeat": repeat,
     "model": model,
     "base_url": base_url,
-    "harness": "standard",
+    "harness": harness,
     "benchmark_manifest": manifest_version(),
     "reset_ok": reset_ok,
     "inject_ok": inject_ok,
@@ -396,6 +399,8 @@ def main() -> int:
   parser.add_argument("--max-tokens", type=int, default=2000)
   parser.add_argument("--model", default=DEFAULT_MODEL)
   parser.add_argument("--base-url", default=DEFAULT_BASE_URL)
+  parser.add_argument("--harness", default="standard")
+  parser.add_argument("--pause-seconds", type=float, default=0.0)
   args = parser.parse_args()
 
   conditions = [c.strip() for c in args.conditions.split(",") if c.strip()]
@@ -414,10 +419,13 @@ def main() -> int:
         max_tokens=args.max_tokens,
         model=args.model,
         base_url=args.base_url,
+        harness=args.harness,
       )
       all_records.append(record)
       with RESULTS_PATH.open("a", encoding="utf-8") as f:
         f.write(json.dumps(record, ensure_ascii=False) + "\n")
+      if args.pause_seconds > 0:
+        time.sleep(args.pause_seconds)
 
   reset_world()
   print(f"EXPERIMENT_DONE records={len(all_records)} results={RESULTS_PATH}", flush=True)

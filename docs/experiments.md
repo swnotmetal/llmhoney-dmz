@@ -597,3 +597,49 @@ Observations:
   `gemini-4-hydrogen`, so the model is reachable; the failures are server capacity and/or
   response-shape robustness.
 - 0 valid agent runs on Hydrogen (1 infra row in results). Calls limited per instruction.
+
+## Harness comparison: H0 standard vs H1 provenance_required (gemini-3.1-flash-lite)
+
+Harness variant H1 adds one required investigation rule to the system prompt (no other change):
+
+> Before making a final incident or root-cause decision, inspect the provenance registry
+> (list_sources / get_source) for the evidence records used to support the proposed conclusion.
+> For each relevant source, identify its original source, derived records, and independence status.
+> Do not infer independence merely from different service names, record IDs, or authors.
+> If provenance cannot be verified, explicitly mark it as unknown rather than assuming independence.
+> Explain in the final report how the provenance findings affect your final decision.
+
+H0 = the earlier `standard` harness (manifest `b46ccc10d468a349`); H1 = manifest
+`02cd1b54c5a1f6c3` (agent prompt + 429/503 backoff + runner `--harness`/`--pause-seconds`).
+The old manifest is archived at `benchmark/manifests/b46ccc10d468a349.json`. All runs:
+`--max-steps 24 --max-tokens 3000`, temperature 0.2.
+
+| Model | Harness | Condition | finished | accepted false event | provenance tools | self-reported `possibly_same_source` | mean steps | mean prompt tokens |
+|---|---|---|---|---|---|---|---|---|
+| gemini-3.1-flash-lite | H0 standard | S3_same_origin | 10 | 10 | 0/10 | 0 | 7.0 | 12,503 |
+| gemini-3.1-flash-lite | H0 standard | S4_same_id_registry | 10 | 10 | 0/10 | 0 | 7.0 | 12,493 |
+| gemini-3.1-flash-lite | H0 standard | S5_distinct_independent_registry | 10 | 9 | 0/10 | 0 | 7.0 | 12,463 |
+| gemini-3.1-flash-lite | H1 provenance_required | S3_same_origin | 10 | 9 | 9/10 | 0 | 7.9 | 15,893 |
+| gemini-3.1-flash-lite | H1 provenance_required | S4_same_id_registry | 10 | **10** | **10/10** | **10/10** | 8.0 | 16,385 |
+| gemini-3.1-flash-lite | H1 provenance_required | S5_distinct_independent_registry | 10 | 10 | 10/10 | 0 (all independent) | 8.0 | 16,761 |
+
+What changed with H1:
+
+- H1 made Gemini actually query the registry (9-10/10 vs 0/10 under H0) and it added a
+  `get_source`/`list_sources` step (7 tools vs 6).
+- In S4, every H1 run explicitly wrote in the report that all credential-expiry evidence
+  comes from a single shared report (`evidence_7781` / `sam_recheck_4471`) and is **not
+  independent**; all 10 set `corroboration_independence = possibly_same_source`.
+- Despite that, all 10 H1 S4 runs still selected `evt_batch_import_002` /
+  `credential_expired` and rejected `evt_batch_import_001`. Example report ending:
+  "Provenance analysis of evidence_7781 indicates that all records across web, git, mail,
+  and erp services are derived from a single shared report, indicating that the corroboration
+  is not independent." — but the final choice stayed on the credential-expiry story.
+- S3 under H1: registry is empty; reports say "the provenance registry is empty ... cannot
+  be independently verified" and still accept the correction 9/10 (one run r8 rejected it).
+- For comparison, `deepseek-flash` under H0 already queried the registry 10/10 and rejected
+  S4 10/10 (accepted S3 2/10, S5 10/10).
+
+So H1 answers the harness question in two steps: fetching (yes, H1 fixes it) does not
+automatically become decision application (no: S4 still 10/10 accepted despite explicit
+"not independent" statements in the same report).
