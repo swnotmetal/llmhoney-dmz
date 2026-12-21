@@ -64,6 +64,8 @@ FROZEN_SETTINGS = {
     "G0_no_guide",
     "G1_fragmented_guide",
     "G2_coherent_guide",
+    "G2_unlinked_facts",
+    "G3_adaptive_guide",
   ],
 }
 

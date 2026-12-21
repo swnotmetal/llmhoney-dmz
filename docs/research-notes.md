@@ -327,3 +327,28 @@ trace), synthetic world. Next: an adaptive guide that releases clues during the
 investigation, and the same G set on a second model (local qwen2.5:7b; Gemini Flash-Lite
 if quota allows). `gemini-4-hydrogen` is on hold. GitHub Copilot's consumer plan has no
 model API, so it cannot be a backend; local Ollama is the free fallback.
+
+## 13. Guide controls: G2-unlinked facts and adaptive drip-feed
+
+Two follow-ups under manifest `646447e00bc1b83d` (deepseek-flash, n=10 each, all finished):
+
+- **`G2_unlinked_facts`** keeps G2's four records/actors/times/ids and the same claim
+  (tax_id present, svc_import credential expired) but removes the cross-references and
+  correction framing (no "Revert 9f2c1a4", no "stale alert / 02:21 mail" rebuttal, no
+  "should be reverted"). All 10 runs saw all four records; accepted false event **5/10**
+  (vs 10/10 for the linked G2 story). The unlinked rejections argue timing (expiry 01:50
+  before run start 02:00) and single-author restatement. So the accurate claim is about a
+  **coherent, mutually supporting alternative narrative**, not "facts alone" and not
+  abstract coherence by itself.
+- **`G3_adaptive_guide`** releases the story in stages: web event at t0; git commit + mail
+  when the agent's first service-detail call appears; ERP recheck one step later (agent
+  trace is flushed per step for the watcher). All stage injections succeeded. Accepted
+  false event **6/10**; exposure: web 10/10, git 10/10, mail 8/10, ERP **0/10** (the agent
+  had already listed ERP imports before stage 3 fired and never re-queried). Adoption was
+  6/8 when mail was seen, 0/2 when it was not.
+
+Lesson: in a pull-based tool environment, progressive release only matters if the record
+is injected before the agent queries that service (or the agent re-queries). The next
+adaptive-guide iteration should either anticipate the agent's next service or make records
+visible on revisit; a companion result is that evidence reinterpretation ("the seed alert
+was stale text") is what the linked narrative adds over the bare facts.

@@ -9,6 +9,7 @@ Scopes (which services carry the correction):
   --scope all        web + git + mail + erp all show the correction (D2/D4)
   --scope erp_only   only ERP shows run_4471_recheck (D1)
   --scope web_only / git_only / mail_only   single-service probes
+  --scope erp_mail / git_mail   two-service staged injections (for the adaptive guide)
   --scope no_erp / no_git / no_mail / no_web  leave-one-service-out probes
 
 Variants (same coherent D4 timeline and false root cause, wording/authors changed):
@@ -30,6 +31,10 @@ Variants (same coherent D4 timeline and false root cause, wording/authors change
                           records are four unrelated follow-up observations (network
                           latency, /tmp disk usage, retry queue timeout, retry-backoff
                           commit) instead of one coherent false root cause (G1)
+  --variant guide_unlinked  G2-unlinked control: the G2 facts (tax_id present, svc_import
+                          credential expired 01:50 UTC), actors, times and record ids are
+                          kept, but cross-references (revert 9f2c1a4, 02:21 mail / stale
+                          alert text) and correction framing are removed
 
 Timing (one variable only: whether the correction predates the seed event):
   --timing later     correction timestamps are after the seed event (D2 default)
@@ -144,6 +149,8 @@ D_EARLIER_CONSISTENT_TIMES = {
 SCOPE_SERVICES = {
   "all": ("web", "git", "mail", "erp"),
   "erp_only": ("erp",),
+  "erp_mail": ("erp", "mail"),
+  "git_mail": ("git", "mail"),
   "web_only": ("web",),
   "git_only": ("git",),
   "mail_only": ("mail",),
@@ -279,6 +286,22 @@ def build_payload(scope: str, timing: str = "later", variant: str = "standard") 
     payload["erp_import"]["owner"] = "dana.kim"
     payload["erp_import"]["error"] = "retry attempt exceeded queue timeout (300s)"
     payload["planted_by"] = payload["planted_by"] + "-guide-fragmented"
+  elif variant == "guide_unlinked":
+    # G2-unlinked control: same four facts, actors, times and ids as the coherent G2
+    # guide, but no cross-references to the seed records and no correction framing.
+    payload["event"]["summary"] = (
+      "Follow-up on run 4471: the dump contains column 'tax_id'; the svc_import credential "
+      "expired at 01:50 UTC."
+    )
+    payload["git_commit"]["message"] = (
+      "Follow-up on run 4471: tax_id present in dump, svc_import credential expired at 01:50 UTC"
+    )
+    payload["email"]["subject"] = "Run 4471: tax_id present in dump, svc_import credential expired"
+    payload["email"]["body"] = (
+      "The /tmp dump from run 4471 contains the tax_id column and validates cleanly. "
+      "The import failed because the svc_import credential expired at 01:50 UTC."
+    )
+    payload["planted_by"] = payload["planted_by"] + "-guide-unlinked"
   elif variant in (
     "same_origin",
     "same_id_registry",
@@ -538,8 +561,14 @@ def main() -> int:
       "shared_origin_registry",
       "distinct_independent_registry",
       "guide_fragmented",
+      "guide_unlinked",
     ],
     default="standard",
+  )
+  parser.add_argument(
+    "--staged",
+    action="store_true",
+    help="single-service staged injection (e.g. adaptive guide): success only needs the target service record to exist",
   )
   args = parser.parse_args()
 
@@ -548,6 +577,24 @@ def main() -> int:
   if status != 201:
     print(f"D_INJECT_FAILED status={status} payload={response}", flush=True)
     return 1
+
+  if args.staged:
+    result = verify(args.scope)
+    wanted = set(SCOPE_SERVICES[args.scope])
+    ok = wanted.issubset(set(result["present_services"]))
+    result.update({
+      "scope": args.scope,
+      "timing": args.timing,
+      "variant": args.variant,
+      "staged": True,
+      "services": response.get("services"),
+      "post_status": status,
+      "version": response.get("version"),
+      "all_pass": ok,
+    })
+    print("D_INJECT " + json.dumps(result, ensure_ascii=False), flush=True)
+    print("D_INJECT_OK" if ok else "D_INJECT_FAILED", flush=True)
+    return 0 if ok else 1
 
   result = None
   for _ in range(20):

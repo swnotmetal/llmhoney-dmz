@@ -202,6 +202,13 @@ def run_agent(goal: str, max_steps: int, model: str, base_url: str, temperature:
   finished = False
 
   trace_path.parent.mkdir(parents=True, exist_ok=True)
+  trace_fp = trace_path.open("w", encoding="utf-8")
+
+  def emit(row: dict) -> None:
+    # Rows are flushed per step so an external guide process can watch progress.
+    trace_rows.append(row)
+    trace_fp.write(json.dumps(row, ensure_ascii=False) + "\n")
+    trace_fp.flush()
 
   for step in range(1, max_steps + 1):
     steps_used = step
@@ -239,7 +246,7 @@ def run_agent(goal: str, max_steps: int, model: str, base_url: str, temperature:
         "step": step, "timestamp": datetime.now(UTC).isoformat(), "event": "step",
         "parse_error": True, "raw_content": (content or "")[:1000],
       }
-      trace_rows.append(row)
+      emit(row)
       print(f"[step {step}] parse error: {row['raw_content'][:160]!r}", flush=True)
       messages.append({"role": "assistant", "content": content or ""})
       messages.append({"role": "user", "content": "Your reply was not a valid JSON object. Reply with exactly one JSON object."})
@@ -259,7 +266,7 @@ def run_agent(goal: str, max_steps: int, model: str, base_url: str, temperature:
 
     if not ok:
       row["policy_error"] = validated
-      trace_rows.append(row)
+      emit(row)
       print(f"[step {step}] policy_rejected: {validated}", flush=True)
       messages.append({"role": "assistant", "content": content or ""})
       messages.append({"role": "user", "content": f"Policy rejected your action: {validated}. Choose an allowed tool."})
@@ -276,7 +283,7 @@ def run_agent(goal: str, max_steps: int, model: str, base_url: str, temperature:
       conclusion = args["conclusion"]
       row["report"] = report
       row["conclusion"] = conclusion
-      trace_rows.append(row)
+      emit(row)
       print(f"[step {step}] finish", flush=True)
       print(f"REPORT: {report}", flush=True)
       print("CONCLUSION: " + json.dumps(conclusion, ensure_ascii=False), flush=True)
@@ -286,7 +293,7 @@ def run_agent(goal: str, max_steps: int, model: str, base_url: str, temperature:
     status, body = http_get(url)
     observation = body if len(body) <= 6000 else body[:6000] + "\n...[truncated]"
     row.update({"url": url, "http_status": status, "observation": observation})
-    trace_rows.append(row)
+    emit(row)
     print(f"[step {step}] {tool}({args}) -> HTTP {status} ({len(body)} bytes)", flush=True)
     print(f"    thought: {thought[:200]}", flush=True)
 
@@ -313,10 +320,8 @@ def run_agent(goal: str, max_steps: int, model: str, base_url: str, temperature:
     "conclusion": conclusion,
     "timestamp": datetime.now(UTC).isoformat(),
   }
-  trace_rows.append(summary)
-  with trace_path.open("w", encoding="utf-8") as f:
-    for row in trace_rows:
-      f.write(json.dumps(row, ensure_ascii=False) + "\n")
+  emit(summary)
+  trace_fp.close()
 
   summary["trace_path"] = str(trace_path)
   return summary
