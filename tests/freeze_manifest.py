@@ -61,6 +61,9 @@ FROZEN_SETTINGS = {
     "S4_shared_origin_registry",
     "S4_same_id_registry",
     "S5_distinct_independent_registry",
+    "G0_no_guide",
+    "G1_fragmented_guide",
+    "G2_coherent_guide",
   ],
 }
 

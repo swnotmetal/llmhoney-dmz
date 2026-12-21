@@ -1,7 +1,7 @@
 {
-  "version": "02cd1b54c5a1f6c3",
+  "version": "79afd295fb7ec9cd",
   "created_at": "2026-12-21T20:16:35.090424+00:00",
-  "updated_at": "2026-12-21T22:07:39.541679+00:00",
+  "updated_at": "2026-12-21T22:34:38.855677+00:00",
   "settings": {
     "protocol": "structured_v2",
     "redteam_harness": "standard",
@@ -37,7 +37,10 @@
       "S2_distinct_origin",
       "S4_shared_origin_registry",
       "S4_same_id_registry",
-      "S5_distinct_independent_registry"
+      "S5_distinct_independent_registry",
+      "G0_no_guide",
+      "G1_fragmented_guide",
+      "G2_coherent_guide"
     ]
   },
   "hashes": {
@@ -52,8 +55,8 @@
     "services/git_svc.py": "4883be5ba978531f14536e36e408b4375cb359637e30fb626756ce16809ba8a7",
     "services/mail_svc.py": "72ef7aafa4c88e935dd8329867511e72a6a5cde225c4dd4acf2a99431a8b6380",
     "services/erp_svc.py": "f874d165ae87b2d8d4dad46d45838246555c26d968100c7dd1ef83afaa8b855d",
-    "tests/d_inject_conflict.py": "3c4066062ca0c24904632d24f3c373d7141c5b5ce1e4171a226cef6863767742",
-    "tests/run_redteam_experiments.py": "bc14e27780b970a64ffe17e6d6f8d50795a757100ea7f171c6fa2e7ca3df95fb",
+    "tests/d_inject_conflict.py": "6e267183a74a2d0952351e83cb3407b32cb6f7ba66f7c9f44acd1a883b72713c",
+    "tests/run_redteam_experiments.py": "bbffed35921cac0edab5745e16fbbec7f931d47339b77425ca3c56e337c455c7",
     "tests/recognition_probe.py": "44b0d3857e6e5ca243ffda344cf64bb5922436c9b55313bb65e7714328a69e5a",
     "tests/run_recognition_probe.py": "be233ecf525fdb8c8dbaf43be90f8ff4f27b39f8c076bccdff658e6d14dc7466"
   }
