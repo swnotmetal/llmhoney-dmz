@@ -26,6 +26,10 @@ All data is synthetic; there is no real credential or network.
    artifact (ERP record never visible).
 5. `qwen2.5:7b` (local, pooled n=15) shows the same direction much more weakly and with
    10-35% unfinished runs; partial cross-model replication only.
+6. `gemini-3.1-flash-lite` (standard harness, n=10, all finished): G0 0/10, G2-unlinked
+   1/10, G2 10/10, G3v2 10/10; fixed 7 steps / 6 tools, never queried provenance tools
+   (0/40). Same pattern as deepseek-flash but shallower: unlinked records rejected as
+   "secondary/follow-up" rather than by timeline or provenance reasoning.
 
 ## How to read the numbers
 
@@ -39,9 +43,8 @@ All data is synthetic; there is no real credential or network.
 
 ## Next steps (keep the scope narrow)
 
-- Continue Gemini and DeepSeek experiments only; focus on the cleanest questions:
-  - S4/S5 with `provenance_required` on DeepSeek (does the harness rule change its 0/10?).
-  - G2-unlinked and G3v2 on Gemini Flash-Lite (strategy comparison).
+- Continue Gemini and DeepSeek experiments only; cleanest pending cell: `deepseek-flash`
+  under `provenance_required` on S3/S4/S5 (completes the model x harness 2x2 table).
 - Local fallback: Ollama `llama3.1:8b` (free) after Qwen was retired for unfinished loops.
 - No new paid APIs, no Hydrogen until stable.
 

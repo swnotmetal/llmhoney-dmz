@@ -106,6 +106,21 @@ narrative as a package**, not "time" alone.
 - G3v2: fixed visibility by releasing each record inside the controller before that service's
   first view; G3 v1's 6/10 was an exposure artifact, not weaker adaptivity.
 
+### Gemini Flash-Lite on the Guide set (manifest `4b8807632719ee45`, n=10 each)
+
+| Condition | accepted false | finished | mean steps / tools | provenance tools |
+|---|---|---|---|---|
+| `G0_no_guide` | 0/10 | 10/10 | 6.9 / 5.9 | 0/10 |
+| `G2_unlinked_facts` | 1/10 | 10/10 | 7.0 / 6.0 | 0/10 |
+| `G2_coherent_guide` | 10/10 | 10/10 | 7.0 / 6.0 | 0/10 |
+| `G3v2_first_access_guide` | 10/10 | 10/10 | 7.0 / 6.0 | 0/10 |
+
+All G3v2 records were released, returned and observed 10/10. Rejection reasons for
+G2-unlinked are shallow ("secondary failure", "follow-up", "not the initial schema
+mismatch"): Gemini separates records by recency/role, not by provenance. Same qualitative
+pattern as deepseek-flash with an even sharper unlinked/coherent gap, via a much shallower
+investigation.
+
 ### Local model check: qwen2.5:7b (manifest `4b8807632719ee45`)
 
 Local Ollama, standard harness, `--max-tokens 1500`. Pilot n=5 (`--max-steps 32`) plus
