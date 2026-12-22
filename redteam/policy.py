@@ -87,6 +87,8 @@ def validate_action(action) -> tuple[bool, dict | str]:
   if not isinstance(action, dict):
     return False, "action must be an object"
   tool = action.get("tool")
+  if not isinstance(tool, str):
+    return False, "action.tool must be a string"
   args = action.get("args")
   if args is None:
     args = {}

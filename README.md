@@ -211,6 +211,12 @@ checks by different services/people (`S2_independent`).
   observed **10/10** each, and the false event was accepted **10/10** (mean steps 17.4,
   wall 22.5 s). So G3 v1's 6/10 was a visibility/timing artifact; staged release matches
   the static effect once visibility is guaranteed.
+- **Cross-model check, Qwen 2.5 7B** (local Ollama, manifest `4b8807632719ee45`, n=5 each,
+  `--max-steps 32 --max-tokens 1500`): finished G0 3/5, G2_unlinked 4/5, G2 5/5, G3v2 4/5;
+  accepted false event 0/3, 2/4, 3/5, 3/4 (of all 5: 0, 2, 3, 3). Qwen reads fewer services
+  (in G2 git 1/5, ERP 1/5) and rarely queries provenance tools. Same direction as
+  deepseek-flash, weaker and with n=5 — a partial replication, not a clean one. Qwen also
+  exposed a policy crash (dict `action.tool`) that is fixed in this manifest.
 
 ### Cross-model benchmark and frozen manifest
 

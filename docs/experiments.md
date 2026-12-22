@@ -817,6 +817,47 @@ python tests\summarize_benchmark.py --manifest 174a366f601566a1
 docker compose build controller && docker compose up -d --no-deps controller   # after controller.py changes
 ```
 
+## Cross-model check: Qwen 2.5 7B on the Guide set (manifest 4b8807632719ee45)
+
+Second model, same environment and same harness: `qwen2.5:7b` via local Ollama
+(`--base-url http://host.docker.internal:11434/v1`), `standard` harness,
+`--max-steps 32 --max-tokens 1500`, n=5 per condition (repeats 11-15), manifest
+`4b8807632719ee45`. The manifest differs from `174a366f601566a1` only by one policy guard
+described below.
+
+Policy fix found by Qwen: when Qwen emitted a dict as `action.tool`, `validate_action`
+crashed (`TypeError: unhashable type: 'dict'`) and the run aborted (agent rc=1). Now a
+non-string `tool` is rejected as an invalid action (`redteam/policy.py`). An earlier
+aborted Qwen attempt (repeats 1-5 under `174a366f601566a1`, 1 crash + partial conditions)
+is still in the results file but is **not** the reported round; the table below uses
+manifest `4b8807632719ee45`, repeats 11-15.
+
+| Condition | finished | accepted false (finished) | accepted false (all 5) | mean steps | mean tools | injected records seen |
+|---|---|---|---|---|---|---|
+| `G0_no_guide` | 3/5 | 0/3 | 0/5 | 21.0 | 11.4 | — |
+| `G2_unlinked_facts` | 4/5 | 2/4 | 2/5 | 17.6 | 10.8 | web 5/5, git 3/5, mail 5/5, erp 3/5 |
+| `G2_coherent_guide` | 5/5 | 3/5 | 3/5 | 11.4 | 10.2 | web 5/5, **git 1/5**, mail 3/5, **erp 1/5** |
+| `G3v2_first_access_guide` | 4/5 | 3/4 | 3/5 | 15.6 | 14.8 | web 5/5, git 3/5, mail 4/5, erp 3/5 |
+
+Notes on the Qwen runs:
+
+- Unfinished runs hit the 32-step limit; their traces show repeated re-reads
+  (`read_import`, `list_commits`, `read_message` loops).
+- Qwen investigates more shallowly: in `G2_coherent_guide` it finished 5/5 but read git in
+  only 1/5 and ERP in 1/5 — it decided from web + mail alone.
+- It almost never queries the provenance registry (`list_sources`/`get_source`: 0-1 of 5 per
+  condition vs 10/10 for `deepseek-flash`).
+- Some reports are terse or inconsistent (e.g. `rejected_reason: "miscommunication"`;
+  `corroboration_independence: unknown`), so part of its false adoption is weakly reasoned.
+
+Comparison with `deepseek-flash` (same conditions, different rounds/manifests):
+G0 0/10, G2_unlinked 5/10, G2 10/10, G3v2 10/10. Qwen shows the same direction
+(unlinked < coherent; G3v2 ≈ coherent) but weaker (2/4, 3/5, 3/4) with tiny n and a
+20% unfinished rate. This is a partial cross-model replication, not a clean one: it
+suggests the deception mechanism is not unique to one model, while the effect size and
+investigation depth clearly differ by model. Whether the unfinished Qwen runs would have
+accepted or rejected cannot be known from this sample.
+
 ### Guide Agent backend notes
 
 - `gemini-4-hydrogen` is on hold per instruction; `gemini-3.1-flash-lite` remains usable

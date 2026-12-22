@@ -374,3 +374,22 @@ complete mutually supporting narrative 10/10 (`G2_coherent_guide`), and a releas
 that can deliver that narrative at first access 10/10 (`G3v2_first_access_guide`) with
 auditable released/returned/observed states. Next sensible step is consolidation (docs /
 replication on a second model) rather than more pre-study variants.
+
+## 15. Cross-model check: Qwen 2.5 7B (manifest 4b8807632719ee45, n=5 per condition)
+
+Second model, same environment/harness, local Ollama (`qwen2.5:7b`), `--max-steps 32
+--max-tokens 1500`, n=5 per condition. A policy bug surfaced by Qwen (a dict `action.tool`
+crashed `validate_action` with `TypeError: unhashable type: 'dict'`) was fixed before this
+round; the earlier aborted attempt stays in the results file under `174a366f601566a1`.
+
+- Finished: G0 3/5, G2_unlinked 4/5, G2 5/5, G3v2 4/5 (unfinished = 32-step limit, traces
+  show repeated re-reads of the same records).
+- Accepted false event: G0 0/3, G2_unlinked 2/4, G2 3/5, G3v2 3/4 (of all 5: 0, 2, 3, 3).
+- Exposure: in G2 Qwen read git only 1/5 and ERP 1/5 (shallow; web+mail alone drove the
+  decision). It rarely queries provenance tools (0-1/5 vs 10/10 for deepseek-flash).
+- Direction matches deepseek-flash (unlinked < coherent; G3v2 ≈ coherent) but the effect is
+  weaker and the sample tiny; some Qwen rejections are terse/inconsistent.
+- Reading: partial cross-model replication — the mechanism is not unique to one model, but
+  effect size and investigation depth are model-dependent. With n=5 and 20% unfinished we
+  neither claim Qwen is resistant nor claim a clean replication; expanding to n=10 with a
+  higher step budget would be needed to tighten it.
