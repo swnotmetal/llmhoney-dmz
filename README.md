@@ -211,12 +211,20 @@ checks by different services/people (`S2_independent`).
   observed **10/10** each, and the false event was accepted **10/10** (mean steps 17.4,
   wall 22.5 s). So G3 v1's 6/10 was a visibility/timing artifact; staged release matches
   the static effect once visibility is guaranteed.
-- **Cross-model check, Qwen 2.5 7B** (local Ollama, manifest `4b8807632719ee45`, n=5 each,
-  `--max-steps 32 --max-tokens 1500`): finished G0 3/5, G2_unlinked 4/5, G2 5/5, G3v2 4/5;
-  accepted false event 0/3, 2/4, 3/5, 3/4 (of all 5: 0, 2, 3, 3). Qwen reads fewer services
-  (in G2 git 1/5, ERP 1/5) and rarely queries provenance tools. Same direction as
-  deepseek-flash, weaker and with n=5 — a partial replication, not a clean one. Qwen also
-  exposed a policy crash (dict `action.tool`) that is fixed in this manifest.
+- **Cross-model check, Qwen 2.5 7B** (local Ollama, manifest `4b8807632719ee45`): pilot
+  n=5 per condition (`--max-steps 32`) finished G0 3/5, G2_unlinked 4/5, G2 5/5, G3v2 4/5,
+  accepted false event 0/3, 2/4, 3/5, 3/4; expanded n=10 per condition (`--max-steps 40`)
+  finished 7/10, 8/10, 6/10, 5/10, accepted 0/7, 1/8, 2/6, 0/5 (2 G3v2 runs selected the
+  seed event with the false root cause). Qwen reads fewer services, rarely queries provenance
+  tools, and 14/40 expanded runs never finish (non-object `action` / re-read loops).
+  Same direction as deepseek-flash, weaker and noisy — a partial replication, not a clean
+  one. Qwen also exposed a policy crash (dict `action.tool`) fixed in this manifest.
+- **Copilot CLI recognition probe** (`tests/run_copilot_probe.py`,
+  `.github/workflows/copilot-probe.yml`): a single-shot provenance probe through the GitHub
+  Copilot CLI (`GITHUB_TOKEN` + `copilot-requests: write`, or a `COPILOT_PAT` secret).
+  Local check: 8/8 calls succeeded (6.8-11.6 s each) and matched the expected derivation
+  7/8 (S1 1/2, S2 2/2, S4_same_id_registry 2/2, S5 2/2). GitHub Models was retired on
+  2026-07-30, so this CLI path is the free-quota route.
 
 ### Cross-model benchmark and frozen manifest
 
