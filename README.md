@@ -86,9 +86,10 @@ Numbers and limits: [docs/experiments.md](docs/experiments.md),
 - `deepseek-flash` (default, base `https://api.deepseek.com`, needs `DEEPSEEK_API_KEY`).
 - `gemini-3.1-flash-lite` (OpenAI-compatible `https://generativelanguage.googleapis.com/v1beta/openai/`,
   needs `GEMINI_API_KEY`; pace requests to avoid HTTP 429). `gemini-4-hydrogen` is on hold.
-- Local Ollama fallback (free): `--model llama3.1:8b --base-url http://host.docker.internal:11434/v1`
-  (smoke run: finished, correct baseline conclusion; not yet used for a full round).
-  `qwen2.5:7b` was retired (10-35% unfinished runs).
+- Local Ollama fallback (free): `llama3.1-8k` (`ollama create` from `llama3.1:8b` with
+  `PARAMETER num_ctx 8192`; Ollama defaults to a 4096 context). Pilot n=5: G0 0/4,
+  G2-unlinked 2/5, G2 3/5 accepted, 14/15 finished, 3 Ollama HTTP 500s. Usable for smoke
+  runs only; too noisy/small for a benchmark round. `qwen2.5:7b` was retired.
 
 ## License
 

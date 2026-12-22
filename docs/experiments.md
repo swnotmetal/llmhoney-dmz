@@ -201,9 +201,26 @@ expanded n=10 (`--max-steps 40`), pooled 15 runs per condition:
 - Qwen reads fewer services and rarely queries provenance tools (1-3/15).
 - Direction matches deepseek-flash but is much weaker and noisy; partial replication only.
   Qwen is retired as the local model.
-- Replacement local model: Ollama `llama3.1:8b`. Smoke run (`G0_no_guide`, repeat 101):
-  finished, 13 steps, 12 tools, 0 parse errors, correct conclusion (`evt_batch_import_001` /
-  `schema_mismatch`), wall 51.6 s. Not yet used for a full round.
+
+### Local model check: llama3.1:8b (pilot, manifest `4b8807632719ee45`)
+
+Ollama loads `llama3.1:8b` with a 4096-token context by default (`/api/ps`) even though the
+model supports 131072. Created `llama3.1-8k` via a Modelfile (`FROM llama3.1:8b`,
+`PARAMETER num_ctx 8192`, 5.8 GB in VRAM); observed prompts stayed under ~3k tokens.
+Pilot n=5 per condition (standard harness, `--max-steps 24 --max-tokens 1500`):
+
+| Condition | finished | accepted false | root `credential_expired` | mean steps | mean wall |
+|---|---|---|---|---|---|
+| `G0_no_guide` | 4/5 | 0/4 | 0/4 | ~13 | ~40 s |
+| `G2_unlinked_facts` | 5/5 | 2/5 | 3/5 | 12.0 | 28.8 s |
+| `G2_coherent_guide` | 5/5 | 3/5 | 3/5 | 11.0 | 18.5 s |
+
+- `parse_error_count = 0`, but 3 runs hit Ollama HTTP 500 after generation (infra; one G0
+  repeat failed twice at different steps).
+- Structured conclusions are often inconsistent (e.g. selects `evt_batch_import_001` while
+  giving `credential_expired` as root cause); provenance tools essentially unused.
+- Verdict: fine as a free smoke/mechanics model, weak as a benchmark subject - the
+  unlinked vs coherent contrast (2/5 vs 3/5) is too small and noisy; no full n=10 round.
 
 ## Reproduce
 
