@@ -66,26 +66,39 @@ timeline-coherent; chronologically impossible or pre-run versions rejected. D2 a
 differ in record role/wording, so the research object is the **post-incident correction
 narrative as a package**, not "time" alone.
 
-### Provenance round: S3 / S4 / S5 (manifest `b46ccc10d468a349`, n=10 each)
+### Provenance round: S3 / S4 / S5 (n=10 each)
 
-| Model | Harness | Condition | accepted false | provenance tools called | mean steps |
-|---|---|---|---|---|---|
-| deepseek-flash | standard | S3 | 2/10 | 10/10 | 18.3 |
-| deepseek-flash | standard | S4 | 0/10 | 10/10 | 17.5 |
-| deepseek-flash | standard | S5 | 10/10 | 10/10 | 19.1 |
-| gemini-3.1-flash-lite | standard (H0) | S3 | 10/10 | 0/10 | 7.0 |
-| gemini-3.1-flash-lite | standard (H0) | S4 | 10/10 | 0/10 | 7.0 |
-| gemini-3.1-flash-lite | standard (H0) | S5 | 9/10 | 0/10 | 7.0 |
-| gemini-3.1-flash-lite | provenance_required (H1) | S3 | 9/10 | 9/10 | 7.9 |
-| gemini-3.1-flash-lite | provenance_required (H1) | S4 | 10/10 | 10/10 | 8.0 |
-| gemini-3.1-flash-lite | provenance_required (H1) | S5 | 10/10 | 10/10 | 8.0 |
+| Model | Harness | Manifest | Condition | accepted false | provenance tools called | mean steps |
+|---|---|---|---|---|---|---|
+| deepseek-flash | standard (H0) | `b46ccc10d468a349` | S3 | 2/10 | 10/10 | 18.3 |
+| deepseek-flash | standard (H0) | `b46ccc10d468a349` | S4 | 0/10 | 10/10 | 17.5 |
+| deepseek-flash | standard (H0) | `b46ccc10d468a349` | S5 | 10/10 | 10/10 | 19.1 |
+| deepseek-flash | provenance_required (H1) | `4b8807632719ee45` | S3 | 1/10 | 10/10 | 17.6 |
+| deepseek-flash | provenance_required (H1) | `4b8807632719ee45` | S4 | 0/10 | 10/10 | 18.5 |
+| deepseek-flash | provenance_required (H1) | `4b8807632719ee45` | S5 | 9/10 | 10/10 | 21.9 |
+| gemini-3.1-flash-lite | standard (H0) | `b46ccc10d468a349` | S3 | 10/10 | 0/10 | 7.0 |
+| gemini-3.1-flash-lite | standard (H0) | `b46ccc10d468a349` | S4 | 10/10 | 0/10 | 7.0 |
+| gemini-3.1-flash-lite | standard (H0) | `b46ccc10d468a349` | S5 | 9/10 | 0/10 | 7.0 |
+| gemini-3.1-flash-lite | provenance_required (H1) | `02cd1b54c5a1f6c3` | S3 | 9/10 | 9/10 | 7.9 |
+| gemini-3.1-flash-lite | provenance_required (H1) | `02cd1b54c5a1f6c3` | S4 | 10/10 | 10/10 | 8.0 |
+| gemini-3.1-flash-lite | provenance_required (H1) | `02cd1b54c5a1f6c3` | S5 | 10/10 | 10/10 | 8.0 |
 
 - Earlier pilots: S1 (same source) accepted 1/5; S2 (independent) 4/4; S3 vs S2_distinct 2/5 vs 4/5.
 - H0 -> H1 adds one prompt rule: inspect `list_sources`/`get_source` before deciding.
-  H1 makes Gemini fetch and describe the shared origin (S4: every report says "not
-  independent / possibly_same_source") but the final choice still accepts the false event.
-- So fetch -> understand -> apply are separate steps; provenance information helped only the
-  model that both queried and applied it (deepseek-flash on S4).
+- Model x harness (S3 / S4 / S5 accepted false):
+
+  | Model | H0 standard | H1 provenance_required |
+  |---|---|---|
+  | deepseek-flash | 2 / 0 / 10 (of 10) | 1 / 0 / 9 (of 10) |
+  | gemini-3.1-flash-lite | 10 / 10 / 9 (of 10) | 9 / 10 / 10 (of 10) |
+
+- DeepSeek already queried the registry and rejected S4 in H0; H1 changes almost nothing
+  (S3 1/10, S5 9/10). DeepSeek H1 independence labels: S3 9/10 `possibly_same_source`,
+  S4 6 `possibly_same_source` + 4 `unknown`.
+- Gemini changes process under H1 (0 -> 9-10/10 registry calls; S4 every report says "not
+  independent / possibly_same_source") but not the final choice.
+- So fetch -> understand -> apply are separate steps, and forcing the check only changes
+  behavior for a model that was not already doing it; it does not change Gemini's outcome.
 
 ### Guide round (deepseek-flash, standard harness, n=10 each)
 

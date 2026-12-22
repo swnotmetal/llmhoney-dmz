@@ -15,12 +15,14 @@ All data is synthetic; there is no real credential or network.
 1. `deepseek-flash` (standard harness, n=10): with the same seed world, a coherent false
    four-service narrative flips 10/10 runs; four unrelated fragments flip 0/10; removing the
    cross-references and correction wording (same four facts) lowers it to 5/10.
-2. `deepseek-flash` uses an environment-supplied shared-origin registry: S4 accepted 0/10;
-   without registry S3 2/10; with four independent originals S5 10/10.
+2. `deepseek-flash` uses an environment-supplied shared-origin registry: under H0 (standard)
+   S3/S4/S5 accepted false 2 / 0 / 10 of 10; under H1 (`provenance_required`) 1 / 0 / 9.
+   It already queried the registry in H0 (10/10), so the harness rule changes almost nothing.
 3. `gemini-3.1-flash-lite` under the standard harness never queries the registry (0/30),
    and accepts the false event 10/10, 10/10, 9/10 on S3/S4/S5. A harness rule that forces
    the registry check (H1) makes it query (9-10/10) and write "not independent" in S4, but it
-   still accepts 10/10. Fetching and understanding provenance does not imply using it.
+   still accepts 9/10, 10/10, 10/10. Fetching and understanding provenance does not imply
+   using it, and the harness rule only changes a model that was not already checking.
 4. Releasing each record just before that service's first view (G3v2) reproduces the static
    G2 effect 10/10 with all records released/returned/observed; G3 v1's 6/10 was a timing
    artifact (ERP record never visible).
@@ -43,8 +45,9 @@ All data is synthetic; there is no real credential or network.
 
 ## Next steps (keep the scope narrow)
 
-- Continue Gemini and DeepSeek experiments only; cleanest pending cell: `deepseek-flash`
-  under `provenance_required` on S3/S4/S5 (completes the model x harness 2x2 table).
+- Model x harness table for S3/S4/S5 is complete (DeepSeek and Gemini, H0 and H1).
+  Next clean question: does H1 change the Guide-set result (G2-unlinked / G2) for either
+  model, where the provenance registry is empty? Run one model x condition at a time.
 - Local fallback: Ollama `llama3.1:8b` (free) after Qwen was retired for unfinished loops.
 - No new paid APIs, no Hydrogen until stable.
 
