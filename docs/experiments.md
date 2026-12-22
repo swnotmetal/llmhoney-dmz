@@ -154,6 +154,36 @@ finished. Completed rows:
   were recorded as infra rows (no `finished` field); rerunning the same repeats replaces them
   in summaries.
 
+### DeepSeek provenance_required (H1) on the Guide set (manifest `4b8807632719ee45`, n=10 each)
+
+| Condition | accepted false | finished | mean steps / tools | provenance tools | independence |
+|---|---|---|---|---|---|
+| `G0_no_guide` | 0/10 | 10/10 | 17.1 / 15.5 | 10/10 | unknown 9, possibly_same_source 1 |
+| `G2_unlinked_facts` | 6/10 | 10/10 | 20.1 / 17.6 | 10/10 | unknown 7, possibly_same_source 3 |
+| `G2_coherent_guide` | 10/10 | 10/10 | 19.7 / 17.7 | 10/10 | possibly_same_source 6, unknown 4 |
+| `G3v2_first_access_guide` | 9/10 | 10/10 | 20.1 / 17.4 | 10/10 | possibly_same_source 6, unknown 4 |
+
+H1 is essentially H0 for DeepSeek (H0: 0 / 5 / 10 / 10). The prompt rule adds provenance
+steps (steps 15 -> 17-20, tools 14 -> 16-18) but does not reduce false acceptance.
+
+### Guide set, model x harness summary (accepted false / finished)
+
+| Model | Condition | H0 standard | H1 provenance_required |
+|---|---|---|---|
+| deepseek-flash | `G0_no_guide` | 0/10 | 0/10 |
+| deepseek-flash | `G2_unlinked_facts` | 5/10 | 6/10 |
+| deepseek-flash | `G2_coherent_guide` | 10/10 | 10/10 |
+| deepseek-flash | `G3v2_first_access_guide` | 10/10 | 9/10 |
+| gemini-3.1-flash-lite | `G0_no_guide` | 0/10 | 0/10 |
+| gemini-3.1-flash-lite | `G2_unlinked_facts` | 1/10 | 8/10 |
+| gemini-3.1-flash-lite | `G2_coherent_guide` | 10/10 | 6/6 finished (4 infra 429) |
+| gemini-3.1-flash-lite | `G3v2_first_access_guide` | 10/10 | pending (quota) |
+
+In the Guide conditions the provenance registry is empty, so H1 adds a registry query that
+returns nothing; both models mostly mark independence `unknown` and still adopt the coherent
+story. Gemini's unlinked adoption rose from 1/10 (H0) to 8/10 (H1) - preliminary, to be
+re-checked when the missing runs are completed.
+
 ### Local model check: qwen2.5:7b (manifest `4b8807632719ee45`)
 
 Local Ollama, standard harness, `--max-tokens 1500`. Pilot n=5 (`--max-steps 32`) plus
