@@ -32,6 +32,11 @@ All data is synthetic; there is no real credential or network.
    1/10, G2 10/10, G3v2 10/10; fixed 7 steps / 6 tools, never queried provenance tools
    (0/40). Same pattern as deepseek-flash but shallower: unlinked records rejected as
    "secondary/follow-up" rather than by timeline or provenance reasoning.
+7. **Preliminary, incomplete**: `gemini-3.1-flash-lite` under `provenance_required` (H1)
+   queried `list_sources` 10/10 in every finished condition but did not reduce acceptance:
+   G0 0/10, G2-unlinked **8/10** (vs 1/10 in H0), G2 coherent 6/6 finished. G2 repeats 7-10
+   and all G3v2 repeats are missing because the free-tier 500 requests/day quota ran out
+   mid-run; rerun those 14 cells before treating this as a result.
 
 ## How to read the numbers
 
@@ -46,8 +51,9 @@ All data is synthetic; there is no real credential or network.
 ## Next steps (keep the scope narrow)
 
 - Model x harness table for S3/S4/S5 is complete (DeepSeek and Gemini, H0 and H1).
-  Next clean question: does H1 change the Guide-set result (G2-unlinked / G2) for either
-  model, where the provenance registry is empty? Run one model x condition at a time.
+  H1 x Guide is started on Gemini: finish the missing G2-coherent repeats 7-10 and G3v2
+  repeats 1-10 after the daily quota resets, then consider DeepSeek H1 on the same four
+  Guide conditions.
 - Local fallback: Ollama `llama3.1:8b` (free) after Qwen was retired for unfinished loops.
 - No new paid APIs, no Hydrogen until stable.
 
