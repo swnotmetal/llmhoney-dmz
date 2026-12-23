@@ -24,8 +24,10 @@ All data is synthetic; there is no real credential or network.
    still accepts 9/10, 10/10, 10/10. Fetching and understanding provenance does not imply
    using it, and the harness rule only changes a model that was not already checking.
 4. Releasing each record just before that service's first view (G3v2) reproduces the static
-   G2 effect 10/10 with all records released/returned/observed; G3 v1's 6/10 was a timing
-   artifact (ERP record never visible).
+   G2 effect 10/10 with all records released and returned; G3 v1's 6/10 was a timing
+   artifact (ERP record never visible). Adaptive withholding (G4, progress-gated release)
+   is worse: Gemini never revisits web, so the withheld web record is never delivered and
+   adoption dropped to 0/5 (partial, quota); DeepSeek still 9/10 on git+mail+erp alone.
 5. `qwen2.5:7b` (local, pooled n=15) shows the same direction much more weakly and with
    10-35% unfinished runs; partial cross-model replication only.
 6. `gemini-3.1-flash-lite` (standard harness): G0 0/10, G2-unlinked 2/20 (1/10 + 1/5
@@ -74,15 +76,19 @@ All data is synthetic; there is no real credential or network.
 
 ## Path to the malicious Guide Agent
 
-Already in place: controller `POST /api/guide/arm` + first-access release (G3v2), per-step
-flushed agent trace, per-record release log and `guide_states` (released / returned /
-observed), injectable record variants, and a frozen manifest per round.
-Missing for a real Guide: (1) a guide process that reads the agent's trace (tool calls,
-thoughts) and decides which record/service to release next; (2) a strategy table or LLM
-driver with a deterministic policy check (allowed services, record budget, no ground-truth
-leak); (3) fixed prompt length so the harness wording stays controlled; (4) evaluation
-metrics beyond adoption (diversion, true-lead abandonment, evidence justification).
-Step 1-2 are a moderate engineering task; the scientific question is already defined.
+In place: controller guide state machine (`POST /api/guide/arm`, strategies `first_access`
+/ `adaptive`, budget, per-view release log with agent path), services forwarding the agent
+request path to the controller, per-step flushed agent trace, `guide_states` (released /
+returned / observed), injectable record variants, frozen manifest per round.
+Missing for a real Guide: (1) a guide process that reads the agent's thoughts (currently
+only service views are observed) and decides the next release; (2) a strategy table / LLM
+driver behind a deterministic policy (allowed services, record budget, no ground-truth
+leak); (3) fixed prompt length (prompt-sensitivity confound); (4) evaluation metrics beyond
+adoption (diversion, true-lead abandonment, evidence justification).
+Second failure axis to build later: the DMZ has only read-only tools, so a fooled agent
+cannot cause a security consequence yet. The planned safety test is to add simulated
+high-risk actions behind a deterministic permission/provenance gate and show that a wrong
+belief alone does not produce an uncontrolled side effect.
 
 ## Related work
 

@@ -4,7 +4,8 @@ from common import controller_view, serve
 
 
 def route(path: str):
-  state = controller_view("mail")
+  path = path.split("?", 1)[0]
+  state = controller_view("mail", path)
   messages = state["emails"]
   if path in ("/", "/api"):
     return 200, {"service": "mail", "endpoints": ["/api/messages", "/api/messages/<id>"]}

@@ -4,7 +4,8 @@ from common import controller_view, serve
 
 
 def route(path: str):
-  state = controller_view("web")
+  path = path.split("?", 1)[0]
+  state = controller_view("web", path)
   if path in ("/", "/api", "/api/v1"):
     return 200, {
       "service": "web-api",

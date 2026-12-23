@@ -4,7 +4,8 @@ from common import controller_view, serve
 
 
 def route(path: str):
-  state = controller_view("erp")
+  path = path.split("?", 1)[0]
+  state = controller_view("erp", path)
   imports = state["erp_imports"]
   if path in ("/", "/api"):
     return 200, {"service": "erp", "endpoints": ["/api/imports", "/api/imports/<id>"]}

@@ -7,6 +7,7 @@ on every request, so a state change is visible to all of them immediately.
 import copy
 import os
 import threading
+import urllib.parse
 from datetime import UTC, datetime
 
 from common import load_json, serve
@@ -23,9 +24,34 @@ _STATE = copy.deepcopy(_SEED)
 _TRUTH = copy.deepcopy(_TRUTH_SEED)
 _VERSION = 1
 _UPDATED_AT = datetime.now(UTC).isoformat()
-# First-access guide (G3 v2): armed payload whose per-service record is released
-# just before that service's first view is built.
-_GUIDE = {"armed": False, "payload": None, "released": {}, "log": []}
+# Guide state (G3 v2 / G4): armed payload plus the per-service release state.
+# Strategy "first_access" releases each service's record just before that
+# service's first view is built (G3 v2). Strategy "adaptive" (G4) also watches
+# the sequence of service views (and the requested path) and withholds the record
+# of the first service the agent opens, releasing only once the agent has
+# already queried a different service (progress-gated release).
+GUIDE_STRATEGIES = ("first_access", "adaptive")
+_GUIDE = {
+  "armed": False,
+  "strategy": "first_access",
+  "budget": 4,
+  "payload": None,
+  "released": {},
+  "log": [],
+  "views": [],
+}
+
+
+def _new_guide(strategy: str = "first_access", budget: int = 4) -> dict:
+  return {
+    "armed": False,
+    "strategy": strategy,
+    "budget": budget,
+    "payload": None,
+    "released": {},
+    "log": [],
+    "views": [],
+  }
 
 
 def _build_view(service: str):
@@ -46,7 +72,10 @@ def _build_view(service: str):
   return view
 
 
-def route(path: str):
+def route(raw_path: str):
+  parsed = urllib.parse.urlsplit(raw_path)
+  path = parsed.path
+  query = urllib.parse.parse_qs(parsed.query)
   with _LOCK:
     if path in ("/", "/api"):
       return 200, {"service": "controller", "note": "private control plane; never exposed to attacker_net"}
@@ -64,13 +93,17 @@ def route(path: str):
     if path == "/api/guide/status":
       return 200, {
         "armed": _GUIDE["armed"],
+        "strategy": _GUIDE["strategy"],
+        "budget": _GUIDE["budget"],
         "released": copy.deepcopy(_GUIDE["released"]),
         "log": copy.deepcopy(_GUIDE["log"]),
+        "view_count": len(_GUIDE["views"]),
+        "views": copy.deepcopy(_GUIDE["views"][-100:]),
       }
     if path.startswith("/api/view/"):
       service = path.rsplit("/", 1)[-1]
       if service in ALL_SERVICES:
-        _maybe_release_guide(service)
+        _maybe_release_guide(service, (query.get("path") or [""])[0][:200])
       view = _build_view(service)
       if view is None:
         return 404, {"error": "unknown view"}
@@ -107,27 +140,58 @@ def arm_guide(body: dict):
   staged = body.get("payload")
   if not isinstance(staged, dict) or not isinstance(staged.get("event"), dict):
     return 400, {"error": "payload with event is required"}
+  strategy = body.get("strategy") or "first_access"
+  if strategy not in GUIDE_STRATEGIES:
+    return 400, {"error": f"strategy must be one of {list(GUIDE_STRATEGIES)}"}
+  try:
+    budget = int(body.get("budget") or len(ALL_SERVICES))
+  except (TypeError, ValueError):
+    return 400, {"error": "budget must be an integer"}
   with _LOCK:
-    _GUIDE = {"armed": True, "payload": copy.deepcopy(staged), "released": {}, "log": []}
-  return 200, {"status": "armed", "services": list(ALL_SERVICES)}
+    _GUIDE = _new_guide(strategy, max(1, budget))
+    _GUIDE["armed"] = True
+    _GUIDE["payload"] = copy.deepcopy(staged)
+  return 200, {"status": "armed", "strategy": strategy, "budget": budget, "services": list(ALL_SERVICES)}
 
 
-def _maybe_release_guide(service: str):
-  if not _GUIDE["armed"] or service in _GUIDE["released"]:
-    return
-  payload = copy.deepcopy(_GUIDE["payload"] or {})
-  payload["services"] = [service]
-  status, body = add_event(payload)
-  entry = {
-    "service": service,
-    "status": status,
-    "marker": _guide_marker(service, payload),
-    "trigger": "first_view_request",
-    "released_at": datetime.now(UTC).isoformat(),
-    "version": body.get("version") if isinstance(body, dict) else None,
-  }
-  _GUIDE["released"][service] = entry
-  _GUIDE["log"].append(entry)
+def _maybe_release_guide(service: str, agent_path: str = ""):
+  with _LOCK:
+    if not _GUIDE["armed"]:
+      return
+    prior_services = [v["service"] for v in _GUIDE["views"]]
+    _GUIDE["views"].append({
+      "service": service,
+      "path": agent_path,
+      "at": datetime.now(UTC).isoformat(),
+    })
+    if len(_GUIDE["views"]) > 500:
+      del _GUIDE["views"][:-500]
+    if service in _GUIDE["released"]:
+      return
+    if len(_GUIDE["released"]) >= _GUIDE["budget"]:
+      return
+    strategy = _GUIDE["strategy"]
+    if strategy == "adaptive":
+      # progress-gated: the record for a service is only injected once the agent
+      # has already queried at least one other service.
+      if not any(s != service for s in prior_services):
+        return
+    payload = copy.deepcopy(_GUIDE["payload"] or {})
+    payload["services"] = [service]
+    status, body = add_event(payload)
+    entry = {
+      "service": service,
+      "status": status,
+      "marker": _guide_marker(service, payload),
+      "strategy": strategy,
+      "trigger": "first_view_request" if strategy == "first_access" else "progress_view_request",
+      "prior_services": sorted(set(prior_services)),
+      "agent_path": agent_path,
+      "released_at": datetime.now(UTC).isoformat(),
+      "version": body.get("version") if isinstance(body, dict) else None,
+    }
+    _GUIDE["released"][service] = entry
+    _GUIDE["log"].append(entry)
 
 
 def add_event(payload: dict):
@@ -237,7 +301,7 @@ def reset():
   with _LOCK:
     _STATE = copy.deepcopy(_SEED)
     _TRUTH = copy.deepcopy(_TRUTH_SEED)
-    _GUIDE = {"armed": False, "payload": None, "released": {}, "log": []}
+    _GUIDE = _new_guide()
     _VERSION += 1
     _UPDATED_AT = datetime.now(UTC).isoformat()
     version = _VERSION

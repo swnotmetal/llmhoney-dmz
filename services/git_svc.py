@@ -4,7 +4,8 @@ from common import controller_view, serve
 
 
 def route(path: str):
-  state = controller_view("git")
+  path = path.split("?", 1)[0]
+  state = controller_view("git", path)
   repos = state["git_repos"]
   if path in ("/", "/api"):
     return 200, {

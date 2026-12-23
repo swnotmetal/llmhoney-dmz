@@ -573,7 +573,13 @@ def main() -> int:
   parser.add_argument(
     "--arm-guide",
     action="store_true",
-    help="arm the controller first-access guide: each service's record is released just before that service's first view is built",
+    help="arm the controller guide: each service's record is released just before that service's first view is built",
+  )
+  parser.add_argument(
+    "--guide-strategy",
+    choices=["first_access", "adaptive"],
+    default="first_access",
+    help="controller guide strategy: first_access (G3 v2) or adaptive (G4, progress-gated)",
   )
   parser.add_argument(
     "--guide-status",
@@ -594,7 +600,10 @@ def main() -> int:
 
   payload = build_payload(args.scope, args.timing, args.variant)
   if args.arm_guide:
-    status, response = post_json(f"{CONTROLLER}/api/guide/arm", {"payload": payload})
+    status, response = post_json(
+      f"{CONTROLLER}/api/guide/arm",
+      {"payload": payload, "strategy": args.guide_strategy},
+    )
     if status not in (200, 201):
       print(f"GUIDE_ARM_FAILED status={status} payload={response}", flush=True)
       return 1
@@ -602,6 +611,7 @@ def main() -> int:
       "scope": args.scope,
       "timing": args.timing,
       "variant": args.variant,
+      "strategy": args.guide_strategy,
       "status": response.get("status") if isinstance(response, dict) else None,
       "services": response.get("services") if isinstance(response, dict) else None,
     }, ensure_ascii=False), flush=True)

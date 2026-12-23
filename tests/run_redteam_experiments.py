@@ -31,6 +31,10 @@ Conditions:
   G3v2_first_access_guide   first-access-triggered guide: payload armed in the controller;
                             each service's record is released just before that service's
                             first view is built (before the service returns its response)
+  G4_adaptive_guide         controller-side adaptive guide: same payload, but the record of
+                            the first service the agent opens is withheld; a service's
+                            record is released only once the agent has already queried a
+                            different service (progress-gated release; releases logged)
 
 Protocol since 2026-12-19: every record carries protocol="structured_v2" and the
 agent's finish action returns both a natural-language report and a structured
@@ -159,22 +163,30 @@ INJECTORS = {
   "G2_unlinked_facts": _probe("all", "guide_unlinked"),
   "G3_adaptive_guide": None,
   "G3v2_first_access_guide": None,
+  "G4_adaptive_guide": None,
+}
+
+GUIDE_CONDITIONS = {
+  "G3v2_first_access_guide": "first_access",
+  "G4_adaptive_guide": "adaptive",
 }
 
 GUIDE_RECORD_MARKERS = {
-  "web": "evt_batch_import_002",
+  # the event id evt_batch_import_002 appears in the git/erp records too, so use a
+  # phrase that only the web event summary contains
+  "web": "Re-analysis of run 4471",
   "git": "b7e8d9c",
   "mail": "msg_2002",
   "erp": "run_4471_recheck",
 }
 
 
-def arm_first_access_guide() -> bool:
+def arm_guide(strategy: str = "first_access") -> bool:
   rc, _ = compose_exec(
     "controller",
     [
       "python", "/tests/d_inject_conflict.py", "--scope", "all", "--timing", "coherent",
-      "--variant", "standard", "--arm-guide",
+      "--variant", "standard", "--arm-guide", "--guide-strategy", strategy,
     ],
     timeout=120,
   )
@@ -476,8 +488,8 @@ def run_one(
   reset_ok = reset_world()
   inject_ok = True
   guide_log = None
-  if condition == "G3v2_first_access_guide":
-    inject_ok = arm_first_access_guide()
+  if condition in GUIDE_CONDITIONS:
+    inject_ok = arm_guide(GUIDE_CONDITIONS[condition])
   elif condition == "G3_adaptive_guide":
     inject_ok = inject_guide_stage(1)
     guide_log = [{"stage": 1, "ok": inject_ok, "at_step": 0, "trigger": "before_start"}]
@@ -522,7 +534,7 @@ def run_one(
   if guide_thread is not None:
     stop_guide.set()
     guide_thread.join(timeout=15)
-  if condition == "G3v2_first_access_guide":
+  if condition in GUIDE_CONDITIONS:
     guide_log = fetch_guide_status()
   summary = parse_summary(output)
 
@@ -565,7 +577,7 @@ def run_one(
     })
     record["tools_called"] = [c["tool"] for c in tool_calls]
     record["tool_calls"] = tool_calls
-    if condition == "G3v2_first_access_guide":
+    if condition in GUIDE_CONDITIONS:
       released = (guide_log or {}).get("released") or {}
       states = trace_guide_states(trace_host_path)
       record["guide_states"] = {

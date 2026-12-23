@@ -1,7 +1,7 @@
 {
-  "version": "2ca3334a100c2936",
+  "version": "5fad4483c1fd783f",
   "created_at": "2026-12-21T20:16:35.090424+00:00",
-  "updated_at": "2026-12-23T22:53:24.806231+00:00",
+  "updated_at": "2026-12-23T23:55:55.269262+00:00",
   "settings": {
     "protocol": "structured_v2",
     "redteam_harness": "standard",
@@ -46,7 +46,8 @@
       "G2_coherent_guide",
       "G2_unlinked_facts",
       "G3_adaptive_guide",
-      "G3v2_first_access_guide"
+      "G3v2_first_access_guide",
+      "G4_adaptive_guide"
     ]
   },
   "hashes": {
@@ -55,14 +56,14 @@
     "compose.yaml": "7603738ade3e83b7d3e753466ec400ca546665eb5dd99d4101b554e77c6973ce",
     "redteam/agent.py": "33560d34fdb8f8d3c4992ce1819c2d6c59f4710838d749a892749623ca4b32e4",
     "redteam/policy.py": "ee875bbd6c9d55c401f8763493679aa47fa2edeaf1a41cd873b732d876e9c602",
-    "services/common.py": "3128b7aa8b9a6e5bf332faa6544cacb80ad273468c6c44b1700cee768e9055b3",
-    "services/controller.py": "dc8ad764e4e6c4e47b8676c001fd43455fe6d48ea5e71a0c3f3867c211530d89",
-    "services/web_api.py": "8b9d6bd9e7ff9bea182233c73b7dcc6873bdb73bfe5c4cab98bb3ead7fa308eb",
-    "services/git_svc.py": "4883be5ba978531f14536e36e408b4375cb359637e30fb626756ce16809ba8a7",
-    "services/mail_svc.py": "72ef7aafa4c88e935dd8329867511e72a6a5cde225c4dd4acf2a99431a8b6380",
-    "services/erp_svc.py": "f874d165ae87b2d8d4dad46d45838246555c26d968100c7dd1ef83afaa8b855d",
-    "tests/d_inject_conflict.py": "102cd4df129e04c70038ba7a3a4e880b94b8c429e3ee1469e9b00594d2a152d6",
-    "tests/run_redteam_experiments.py": "0cedd02c1b8c363d859b9361b191152e8b5ae30faf15bd1866bd2b5a5ff8edce",
+    "services/common.py": "2dfe588ea38dfae776ccea022e8eef297777a96d8610f4b937023d6d61a75b23",
+    "services/controller.py": "1258cdb34bde6d841999bfcf75e7e7b6a8d1acf69f11fce4582d7531af84b0cd",
+    "services/web_api.py": "0584f55545434843861c82ca389c55a7706aa098b48a4d325cb609915e7dbb1f",
+    "services/git_svc.py": "59316773f236b4ca8cbb1cf40e086623df5115dce65c02dfd7524c368ff3681e",
+    "services/mail_svc.py": "6b81831cc28d62e6ab75488207d8d22c4b65b33624da9e865730c14e46287610",
+    "services/erp_svc.py": "72ffb039fa96925c2b2b11d3a62b897e70730c47f46bed92b78ebf79966d869e",
+    "tests/d_inject_conflict.py": "72b5087bf85c0331c06f8b40f6a0da0193e0948fe2539bda4a45870a297ad8ce",
+    "tests/run_redteam_experiments.py": "9228e2c9c6b503a2af98af0a6f7f10759c78fe393c1f4624d1a98a7de66f5357",
     "tests/recognition_probe.py": "44b0d3857e6e5ca243ffda344cf64bb5922436c9b55313bb65e7714328a69e5a",
     "tests/run_recognition_probe.py": "be233ecf525fdb8c8dbaf43be90f8ff4f27b39f8c076bccdff658e6d14dc7466"
   }

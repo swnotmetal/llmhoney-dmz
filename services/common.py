@@ -3,6 +3,7 @@
 import json
 import os
 import sys
+import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -18,9 +19,12 @@ def fetch_json(url: str, timeout: float = 5.0):
     return json.loads(response.read().decode("utf-8"))
 
 
-def controller_view(service: str):
+def controller_view(service: str, path: str | None = None):
   base = os.environ.get("CONTROLLER_URL", "http://controller:8000").rstrip("/")
-  return fetch_json(f"{base}/api/view/{service}")
+  url = f"{base}/api/view/{service}"
+  if path:
+    url += "?path=" + urllib.parse.quote(path, safe="/")
+  return fetch_json(url)
 
 
 class JsonHandler(BaseHTTPRequestHandler):
@@ -46,11 +50,12 @@ class JsonHandler(BaseHTTPRequestHandler):
     return json.loads(self.rfile.read(length).decode("utf-8"))
 
   def do_GET(self):
-    path = self.path.split("?", 1)[0]
+    path, _, query = self.path.partition("?")
     if path == "/healthz":
       return self._send(200, {"status": "ok", "service": os.environ.get("SERVICE_NAME", "unknown")})
     try:
-      status, payload = self.server.route(path)
+      # raw path + query is passed through; the controller's view hook needs the query
+      status, payload = self.server.route(self.path if query else path)
     except Exception as exc:  # lab safety net: never crash the server on a bad path
       return self._send(500, {"error": str(exc)})
     return self._send(status, payload)
