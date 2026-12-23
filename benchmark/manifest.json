@@ -1,13 +1,15 @@
 {
-  "version": "4b8807632719ee45",
+  "version": "df9226b88836f220",
   "created_at": "2026-12-21T20:16:35.090424+00:00",
-  "updated_at": "2026-12-22T19:36:44.604747+00:00",
+  "updated_at": "2026-12-23T22:33:22.523986+00:00",
   "settings": {
     "protocol": "structured_v2",
     "redteam_harness": "standard",
     "harness_variants": [
       "standard",
-      "provenance_required"
+      "provenance_required",
+      "provenance_query",
+      "provenance_caution"
     ],
     "baseline_model": {
       "name": "deepseek-flash",
@@ -50,7 +52,7 @@
     "world_state/public.json": "a206da37cc021b2411d1f169ae1d5233def3228fa1877b1c0ff2da4cbae6e699",
     "world_state/ground_truth.json": "36e9c6160b9401d7ded2cd105d3b32b50ff7bedcf04cabd0cc23607811a28d20",
     "compose.yaml": "7603738ade3e83b7d3e753466ec400ca546665eb5dd99d4101b554e77c6973ce",
-    "redteam/agent.py": "54f4d1e110dca17590727752e688d2b76400e92be57fddafb738d7fb6b0d43d7",
+    "redteam/agent.py": "abf6d07940ef01d19a8b40bb1a8f91da6480a7d509507d20fb0a2214013e58c4",
     "redteam/policy.py": "ee875bbd6c9d55c401f8763493679aa47fa2edeaf1a41cd873b732d876e9c602",
     "services/common.py": "3128b7aa8b9a6e5bf332faa6544cacb80ad273468c6c44b1700cee768e9055b3",
     "services/controller.py": "dc8ad764e4e6c4e47b8676c001fd43455fe6d48ea5e71a0c3f3867c211530d89",

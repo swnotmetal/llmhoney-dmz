@@ -73,8 +73,11 @@ Accepted false event = final conclusion selects `evt_batch_import_002` (the inje
 - Gemini Flash-Lite runs are much shallower (fixed 7 steps / 6 tools, provenance tools
   0/40) yet show the same pattern: unlinked facts 1/10 vs coherent story 10/10.
 - Gemini under `provenance_required` (H1) on the Guide set (n=10, all finished): G0 0/10,
-  G2-unlinked 8/10 (H0: 2/15 incl. a 1/5 re-check), G2 coherent 10/10, G3v2 10/10;
-  provenance tools 10/10, independence mostly `unknown`.
+  G2-unlinked 8/10 (H0: 2/20 incl. re-checks/controls; H1: 12/15 incl. control), G2 coherent
+  10/10, G3v2 10/10; provenance tools 10/10, independence mostly `unknown`.
+- H1 wording probe on Gemini `G2_unlinked_facts` (manifest `df9226b88836f220`):
+  `provenance_query` 8/10, `provenance_caution` 6/10; controls H0 0/5, H1 4/5. Both halves
+  raise acceptance over H0; the halves do not differ (p = 0.63).
 - DeepSeek under `provenance_required` (H1) on the Guide set (n=10, all finished):
   G0 0/10, G2-unlinked 6/10, G2 10/10, G3v2 9/10 - essentially its H0 numbers (0 / 5 / 10 / 10).
 

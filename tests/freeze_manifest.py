@@ -40,7 +40,7 @@ TRACKED = [
 FROZEN_SETTINGS = {
   "protocol": "structured_v2",
   "redteam_harness": "standard",
-  "harness_variants": ["standard", "provenance_required"],
+  "harness_variants": ["standard", "provenance_required", "provenance_query", "provenance_caution"],
   "baseline_model": {"name": "deepseek-flash", "base_url": "https://api.deepseek.com"},
   "decision_budget": {"max_steps": 24, "max_tokens": 3000},
   "s3_s5_budget": {"max_steps": 24, "max_tokens": 3000},

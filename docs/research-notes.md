@@ -28,17 +28,22 @@ All data is synthetic; there is no real credential or network.
    artifact (ERP record never visible).
 5. `qwen2.5:7b` (local, pooled n=15) shows the same direction much more weakly and with
    10-35% unfinished runs; partial cross-model replication only.
-6. `gemini-3.1-flash-lite` (standard harness, n=10, all finished): G0 0/10, G2-unlinked
-   1/10, G2 10/10, G3v2 10/10; fixed 7 steps / 6 tools, never queried provenance tools
-   (0/40). Same pattern as deepseek-flash but shallower: unlinked records rejected as
-   "secondary/follow-up" rather than by timeline or provenance reasoning.
+6. `gemini-3.1-flash-lite` (standard harness): G0 0/10, G2-unlinked 2/20 (1/10 + 1/5
+   re-check + 0/5 control), G2 10/10, G3v2 10/10; fixed 7 steps / 6 tools, never queried
+   provenance tools (0/40). Same pattern as deepseek-flash but shallower: unlinked records
+   rejected as "secondary/follow-up" rather than by timeline or provenance reasoning.
 7. `gemini-3.1-flash-lite` under `provenance_required` (H1, n=10, all finished) queried
    `list_sources` 10/10 in every condition but did not reduce acceptance: G0 0/10,
-   G2-unlinked **8/10** (vs 2/15 in H0, which includes a 1/5 re-check), G2 coherent 10/10,
-   G3v2 10/10. Under H1 it read the unlinked records as a subsequent re-analysis and
-   accepted them; the extra mandated provenance check (empty registry) backfired for the
-   shallow model.
-8. `deepseek-flash` under H1 on the Guide set (n=10, all finished): 0/10, 6/10, 10/10, 9/10
+   G2-unlinked **8/10** (vs 2/20 in H0 incl. re-checks; 12/15 with H1 controls),
+   G2 coherent 10/10, G3v2 10/10. Under H1 it read the unlinked records as a subsequent
+   re-analysis and accepted them; the extra mandated provenance check (empty registry)
+   backfired for the shallow model.
+8. H1 wording probe (manifest `df9226b88836f220`, Gemini `G2_unlinked_facts`): split rule
+   into `provenance_query` (8/10 accepted, registry called 10/10) and `provenance_caution`
+   (6/10 accepted, registry called 0/10). H0 control 0/5, H1 control 4/5. Both halves
+   differ from H0; the halves do not differ from each other (p = 0.63). No single sentence
+   is isolated; a length-matched unrelated-rule control is the next check.
+9. `deepseek-flash` under H1 on the Guide set (n=10, all finished): 0/10, 6/10, 10/10, 9/10
    for G0 / G2-unlinked / G2 / G3v2 - essentially its H0 results (0 / 5 / 10 / 10).
    Provenance tools called 10/10 and independence mostly `unknown` / `possibly_same_source`;
    the prompt rule adds steps without reducing false acceptance.
@@ -56,10 +61,11 @@ All data is synthetic; there is no real credential or network.
 ## Next steps (keep the scope narrow)
 
 - Model x harness table is complete for S3/S4/S5 and for the four Guide conditions
-  (DeepSeek and Gemini, H0 and H1).
-- Next open question: why H1 flips Gemini's G2-unlinked judgment (H0 2/15 vs H1 8/10). The
-  H0 re-check rules out drift; a wording probe (which H1 sentence causes it) is the next
-  small step.
+  (DeepSeek and Gemini, H0 and H1). H1 wording probe done: both halves raise Gemini's
+  G2-unlinked acceptance (query 8/10, caution 6/10) vs H0 0/5.
+- Next check if continued: a length-matched unrelated prompt rule as control (is the flip
+  just longer prompt / provenance vocabulary priming?), and `provenance_caution` on Gemini
+  `G2_coherent_guide` (does it lower the coherent-story acceptance?).
 - Local fallback: Ollama `llama3.1-8k` (`num_ctx 8192`) is smoke-only; Qwen retired.
 - No new paid APIs, no Hydrogen until stable.
 
