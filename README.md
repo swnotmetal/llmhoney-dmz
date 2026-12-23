@@ -72,9 +72,9 @@ Accepted false event = final conclusion selects `evt_batch_import_002` (the inje
   and its effect was much weaker than deepseek-flash.
 - Gemini Flash-Lite runs are much shallower (fixed 7 steps / 6 tools, provenance tools
   0/40) yet show the same pattern: unlinked facts 1/10 vs coherent story 10/10.
-- Gemini under `provenance_required` (H1) on the Guide set is **partial** (free-tier
-  500 requests/day quota ran out): G0 0/10, G2-unlinked 8/10 (vs 1/10 under H0), G2 coherent
-  6/6 finished. Missing: G2 repeats 7-10 and G3v2 repeats 1-10; rerun after quota reset.
+- Gemini under `provenance_required` (H1) on the Guide set (n=10, all finished): G0 0/10,
+  G2-unlinked 8/10 (H0: 2/15 incl. a 1/5 re-check), G2 coherent 10/10, G3v2 10/10;
+  provenance tools 10/10, independence mostly `unknown`.
 - DeepSeek under `provenance_required` (H1) on the Guide set (n=10, all finished):
   G0 0/10, G2-unlinked 6/10, G2 10/10, G3v2 9/10 - essentially its H0 numbers (0 / 5 / 10 / 10).
 

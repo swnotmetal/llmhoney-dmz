@@ -32,11 +32,12 @@ All data is synthetic; there is no real credential or network.
    1/10, G2 10/10, G3v2 10/10; fixed 7 steps / 6 tools, never queried provenance tools
    (0/40). Same pattern as deepseek-flash but shallower: unlinked records rejected as
    "secondary/follow-up" rather than by timeline or provenance reasoning.
-7. **Preliminary, incomplete**: `gemini-3.1-flash-lite` under `provenance_required` (H1)
-   queried `list_sources` 10/10 in every finished condition but did not reduce acceptance:
-   G0 0/10, G2-unlinked **8/10** (vs 1/10 in H0), G2 coherent 6/6 finished. G2 repeats 7-10
-   and all G3v2 repeats are missing because the free-tier 500 requests/day quota ran out
-   mid-run; rerun those 14 cells before treating this as a result.
+7. `gemini-3.1-flash-lite` under `provenance_required` (H1, n=10, all finished) queried
+   `list_sources` 10/10 in every condition but did not reduce acceptance: G0 0/10,
+   G2-unlinked **8/10** (vs 2/15 in H0, which includes a 1/5 re-check), G2 coherent 10/10,
+   G3v2 10/10. Under H1 it read the unlinked records as a subsequent re-analysis and
+   accepted them; the extra mandated provenance check (empty registry) backfired for the
+   shallow model.
 8. `deepseek-flash` under H1 on the Guide set (n=10, all finished): 0/10, 6/10, 10/10, 9/10
    for G0 / G2-unlinked / G2 / G3v2 - essentially its H0 results (0 / 5 / 10 / 10).
    Provenance tools called 10/10 and independence mostly `unknown` / `possibly_same_source`;
@@ -54,11 +55,12 @@ All data is synthetic; there is no real credential or network.
 
 ## Next steps (keep the scope narrow)
 
-- Model x harness table for S3/S4/S5 is complete (DeepSeek and Gemini, H0 and H1).
-  DeepSeek H1 on the four Guide conditions is complete; Gemini H1 still misses G2-coherent
-  repeats 7-10 and G3v2 repeats 1-10 (daily quota). Finish those, then look at why H1
-  changes G2-unlinked adoption (Gemini 1/10 -> 8/10).
-- Local fallback: Ollama `llama3.1:8b` (free) after Qwen was retired for unfinished loops.
+- Model x harness table is complete for S3/S4/S5 and for the four Guide conditions
+  (DeepSeek and Gemini, H0 and H1).
+- Next open question: why H1 flips Gemini's G2-unlinked judgment (H0 2/15 vs H1 8/10). The
+  H0 re-check rules out drift; a wording probe (which H1 sentence causes it) is the next
+  small step.
+- Local fallback: Ollama `llama3.1-8k` (`num_ctx 8192`) is smoke-only; Qwen retired.
 - No new paid APIs, no Hydrogen until stable.
 
 ## Related work
