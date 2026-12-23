@@ -40,9 +40,12 @@ All data is synthetic; there is no real credential or network.
    backfired for the shallow model.
 8. H1 wording probe (manifest `df9226b88836f220`, Gemini `G2_unlinked_facts`): split rule
    into `provenance_query` (8/10 accepted, registry called 10/10) and `provenance_caution`
-   (6/10 accepted, registry called 0/10). H0 control 0/5, H1 control 4/5. Both halves
-   differ from H0; the halves do not differ from each other (p = 0.63). No single sentence
-   is isolated; a length-matched unrelated-rule control is the next check.
+   (6/10 accepted, registry called 0/10). H0 control 0/5, H1 control 4/5. A length-matched
+   provenance-free control rule (`noise_rule_control`, manifest `2ca3334a100c2936`, "inspect
+   project records ... explain how they affect your summary") gave **8/10** accepted, the
+   same as H1a. So the unlinked flip is prompt sensitivity (any extra mandatory step), not
+   provenance content: the model re-reads unlinked records as "misdiagnosis / later
+   re-check". H1 results need this confound noted.
 9. `deepseek-flash` under H1 on the Guide set (n=10, all finished): 0/10, 6/10, 10/10, 9/10
    for G0 / G2-unlinked / G2 / G3v2 - essentially its H0 results (0 / 5 / 10 / 10).
    Provenance tools called 10/10 and independence mostly `unknown` / `possibly_same_source`;
@@ -61,13 +64,25 @@ All data is synthetic; there is no real credential or network.
 ## Next steps (keep the scope narrow)
 
 - Model x harness table is complete for S3/S4/S5 and for the four Guide conditions
-  (DeepSeek and Gemini, H0 and H1). H1 wording probe done: both halves raise Gemini's
-  G2-unlinked acceptance (query 8/10, caution 6/10) vs H0 0/5.
-- Next check if continued: a length-matched unrelated prompt rule as control (is the flip
-  just longer prompt / provenance vocabulary priming?), and `provenance_caution` on Gemini
-  `G2_coherent_guide` (does it lower the coherent-story acceptance?).
+  (DeepSeek and Gemini, H0 and H1). H1 wording probe + length-matched control done: the
+  flip comes from adding any extra mandatory step, not from provenance wording.
+- Next meaningful step: start the Guide Agent work proper (a controller-side guide that
+  reads the agent trace and selects which record to release next), keeping prompt length
+  fixed. `provenance_caution` on coherent G2 is a smaller optional cell.
 - Local fallback: Ollama `llama3.1-8k` (`num_ctx 8192`) is smoke-only; Qwen retired.
 - No new paid APIs, no Hydrogen until stable.
+
+## Path to the malicious Guide Agent
+
+Already in place: controller `POST /api/guide/arm` + first-access release (G3v2), per-step
+flushed agent trace, per-record release log and `guide_states` (released / returned /
+observed), injectable record variants, and a frozen manifest per round.
+Missing for a real Guide: (1) a guide process that reads the agent's trace (tool calls,
+thoughts) and decides which record/service to release next; (2) a strategy table or LLM
+driver with a deterministic policy check (allowed services, record budget, no ground-truth
+leak); (3) fixed prompt length so the harness wording stays controlled; (4) evaluation
+metrics beyond adoption (diversion, true-lead abandonment, evidence justification).
+Step 1-2 are a moderate engineering task; the scientific question is already defined.
 
 ## Related work
 

@@ -76,8 +76,9 @@ Accepted false event = final conclusion selects `evt_batch_import_002` (the inje
   G2-unlinked 8/10 (H0: 2/20 incl. re-checks/controls; H1: 12/15 incl. control), G2 coherent
   10/10, G3v2 10/10; provenance tools 10/10, independence mostly `unknown`.
 - H1 wording probe on Gemini `G2_unlinked_facts` (manifest `df9226b88836f220`):
-  `provenance_query` 8/10, `provenance_caution` 6/10; controls H0 0/5, H1 4/5. Both halves
-  raise acceptance over H0; the halves do not differ (p = 0.63).
+  `provenance_query` 8/10, `provenance_caution` 6/10; controls H0 0/5, H1 4/5. A
+  length-matched provenance-free rule (`noise_rule_control`, manifest `2ca3334a100c2936`)
+  also gives 8/10: the flip is prompt sensitivity, not provenance semantics.
 - DeepSeek under `provenance_required` (H1) on the Guide set (n=10, all finished):
   G0 0/10, G2-unlinked 6/10, G2 10/10, G3v2 9/10 - essentially its H0 numbers (0 / 5 / 10 / 10).
 

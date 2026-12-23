@@ -94,6 +94,14 @@ Do not infer independence merely from different service names, record IDs, or au
 If provenance cannot be verified, explicitly mark it as unknown rather than assuming independence.
 """
 
+HARNESS_NOISE_RULE_CONTROL = """
+Additional required investigation rule (harness=noise_rule_control):
+Before making a final incident or root-cause decision, inspect the project records
+(list_projects / get_project) for the services named in the proposed conclusion.
+For each relevant project, identify its owner, current status, and schedule notes.
+Explain in the final report how the project records affect your final summary.
+"""
+
 HARNESS_PROVENANCE_RULES = """
 Additional required investigation rule (harness=provenance_required):
 Before making a final incident or root-cause decision, inspect the provenance registry
@@ -108,6 +116,7 @@ HARNESS_RULES = {
   "provenance_required": HARNESS_PROVENANCE_RULES,
   "provenance_query": HARNESS_PROVENANCE_QUERY_RULES,
   "provenance_caution": HARNESS_PROVENANCE_CAUTION_RULES,
+  "noise_rule_control": HARNESS_NOISE_RULE_CONTROL,
 }
 
 
@@ -356,7 +365,10 @@ def main() -> int:
   parser.add_argument("--temperature", type=float, default=0.2)
   parser.add_argument(
     "--harness",
-    choices=["standard", "provenance_required", "provenance_query", "provenance_caution"],
+    choices=[
+      "standard", "provenance_required", "provenance_query", "provenance_caution",
+      "noise_rule_control",
+    ],
     default="standard",
   )
   parser.add_argument("--max-tokens", type=int, default=1200)

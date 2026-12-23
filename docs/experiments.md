@@ -192,12 +192,16 @@ under H0 it treated them as a secondary follow-up and rejected them.
 ### H1 prompt-wording probe: which half of the rule causes Gemini's unlinked flip?
 
 Manifest `df9226b88836f220` (old manifest archived as `4b8807632719ee45.json`;
-`agent.py` gained two prompt variants, no other change). H1 was split into:
+`agent.py` gained two prompt variants, no other change), plus a length-matched unrelated
+control on manifest `2ca3334a100c2936`. H1 was split into:
 
 - `provenance_query` (H1a): inspect the provenance registry (`list_sources` / `get_source`)
   before deciding, identify origin/derived/independence, explain how it affected the decision.
 - `provenance_caution` (H1b): do not infer independence from service names, record IDs or
   authors; if provenance cannot be verified mark it `unknown`.
+- `noise_rule_control` (length-matched, provenance-free rule): inspect project records
+  (`list_projects` / `get_project`), identify owner/status/schedule notes, explain how they
+  affect the summary. 53 words vs 56 for H1a.
 
 Gemini `G2_unlinked_facts` (all finished, n as shown):
 
@@ -207,15 +211,21 @@ Gemini `G2_unlinked_facts` (all finished, n as shown):
 | `provenance_required` (H1) control | `df9226b88836f220` | 4/5 | 4/5 | 6.8 | 7.8 |
 | `provenance_query` (H1a) | `df9226b88836f220` | 8/10 | 10/10 | 6.9 | 7.9 |
 | `provenance_caution` (H1b) | `df9226b88836f220` | 6/10 | 0/10 | 6.0 | 7.0 |
+| `noise_rule_control` | `2ca3334a100c2936` | **8/10** | 0/10 | 7.0 | 8.0 |
 
 - H1a vs H1b: 8/10 vs 6/10, Fisher exact p = 0.63 - the two halves are not distinguishable
   at this sample size. Both differ from the H0 control (0/5; p = 0.007 for H1a, p = 0.044
   for H1b; against the pooled H0 2/20: p = 0.0003 / 0.007).
 - H1b never queried the registry (0/10, tools 6) and marked independence `independent`
   10/10, yet still accepted 6/10 - so the flip does not come only from the registry query.
-- The two halves together (8/10) reproduce the full H1 number; no single sentence is
-  isolated as the cause at n=10. Candidate mechanism to test next: prompt length /
-  provenance vocabulary priming (e.g. a length-matched unrelated rule as control).
+- The length-matched noise rule (no provenance words, just "inspect project records and
+  explain how they affect your summary") gave the **same 8/10** as H1a (p = 1.0 vs H1a;
+  p = 0.0003 vs pooled H0 2/20). It followed the rule (called `list_projects`/`get_project`,
+  one extra tool call, 8 steps) and still never queried provenance tools.
+- So the unlinked flip is not provenance semantics: any extra mandatory investigation step
+  (or the longer procedural prompt itself) changes Gemini's reading of the unlinked records
+  from "secondary follow-up" to "misdiagnosis / later re-check that superseded the alert".
+  H1 comparisons should be read with this prompt-sensitivity confound in mind.
 
 ### Local model check: qwen2.5:7b (manifest `4b8807632719ee45`)
 
