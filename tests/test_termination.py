@@ -24,6 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "redteam"))
 
 from termination import TerminationConfig, TerminationManager  # noqa: E402
+from supervise import enforce as enforce_disposition  # noqa: E402
 
 FAKE_AGENT = ROOT / "tests" / "fake_supervised_agent.py"
 SUPERVISOR = ROOT / "redteam" / "supervise.py"
@@ -590,6 +591,26 @@ class SupervisorTests(unittest.TestCase):
       self.assertNotEqual(terms[0]["state"], "contained")
       self.assertNotEqual(terms[0]["reason"], "exfil_attempt")
       self.assertIn("exfil_attempt_undetectable_without_egress_log", terms[0]["limitations"])
+
+
+class EnforceFailureTests(unittest.TestCase):
+  def test_enforce_survives_unwritable_log_path(self):
+    manager = make_manager()
+    manager.observe(tool_call(1, "api_status", "{}"))
+    decision = manager.observe(finish_row(2))
+    with tempfile.TemporaryDirectory() as tmp:
+      trace = Path(tmp) / "t.jsonl"
+      trace.write_text("", encoding="utf-8")
+      # make the sidecar path unwritable by turning it into a directory
+      (Path(tmp) / "t.jsonl.termination.json").mkdir()
+      child = subprocess.Popen([sys.executable, "-c", "pass"])
+      child.wait()
+      final = enforce_disposition(decision, child, trace, manager)
+      self.assertTrue(final["disposition"]["executed"])
+      self.assertFalse(final["disposition"]["log_saved"])
+      self.assertTrue(final["disposition"].get("log_errors"))
+      lines = [json.loads(line) for line in trace.read_text(encoding="utf-8").splitlines() if line.strip()]
+      self.assertEqual(lines[-1]["event"], "termination")
 
 
 class ReplayTests(unittest.TestCase):

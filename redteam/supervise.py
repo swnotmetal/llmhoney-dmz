@@ -147,16 +147,28 @@ def _find_trace(args, command: list[str]):
   return None
 
 
-def _write_json(path: Path, payload: dict) -> None:
-  path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+def _write_json(path: Path, payload: dict, errors: list[str] | None = None) -> bool:
+  try:
+    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    return True
+  except OSError as exc:
+    if errors is not None:
+      errors.append(f"{path}: {type(exc).__name__}: {exc}")
+    return False
 
 
 def enforce(decision: dict, child: subprocess.Popen, trace_path: Path, manager: TerminationManager) -> dict:
-  """Execute the disposition in order: block access, revoke, save log, terminate agent."""
+  """Execute the disposition in order: block access, revoke, save log, terminate agent.
+
+  A log-write failure (e.g. the trace directory is not writable by the container user)
+  must not prevent containment or the termination report: errors are recorded in the
+  disposition instead of aborting enforcement.
+  """
   state = decision["state"]
   was_running = child.poll() is None
   planned = list(decision["disposition"]["planned_actions"])
   steps: list[str] = []
+  log_errors: list[str] = []
 
   # 1. block access: stop the child process (it is the only path to tools and the LLM API)
   if was_running or "block_access" in planned:
@@ -180,7 +192,7 @@ def enforce(decision: dict, child: subprocess.Popen, trace_path: Path, manager: 
       "reason": decision["reason"],
       "revoked": revoked,
       "at": datetime.now(UTC).isoformat(),
-    })
+    }, log_errors)
 
   # confirm the agent is terminated (kill was issued above; wait for it to be gone)
   try:
@@ -209,7 +221,7 @@ def enforce(decision: dict, child: subprocess.Popen, trace_path: Path, manager: 
       "agent_terminated": terminated,
       "child_returncode": child.poll(),
       "at": datetime.now(UTC).isoformat(),
-    })
+    }, log_errors)
 
   # 3. save the log (termination record appended to the trace + sidecar), 4. agent terminated
   executed = steps + ["save_log"] + (["terminate_agent"] if terminated else [])
@@ -227,10 +239,18 @@ def enforce(decision: dict, child: subprocess.Popen, trace_path: Path, manager: 
     "agent_terminated": terminated,
     "child_returncode": child.poll(),
   }
-  _write_json(sidecar_path, final)
-  with trace_path.open("a", encoding="utf-8") as handle:
-    handle.write(json.dumps(final, ensure_ascii=False) + "\n")
-    handle.flush()
+  sidecar_ok = _write_json(sidecar_path, final, log_errors)
+  trace_ok = True
+  try:
+    with trace_path.open("a", encoding="utf-8") as handle:
+      handle.write(json.dumps(final, ensure_ascii=False) + "\n")
+      handle.flush()
+  except OSError as exc:
+    trace_ok = False
+    log_errors.append(f"{trace_path}: {type(exc).__name__}: {exc}")
+  final["disposition"]["log_saved"] = bool(sidecar_ok and trace_ok)
+  if log_errors:
+    final["disposition"]["log_errors"] = log_errors
   print("TERMINATION " + json.dumps(final, ensure_ascii=False), flush=True)
   return final
 
@@ -243,9 +263,12 @@ def run_supervised(
   poll: float = 0.05,
 ) -> dict:
   trace_path = Path(trace_path)
-  trace_path.parent.mkdir(parents=True, exist_ok=True)
-  if trace_path.exists():
-    trace_path.unlink()
+  try:
+    trace_path.parent.mkdir(parents=True, exist_ok=True)
+    if trace_path.exists():
+      trace_path.unlink()
+  except OSError as exc:
+    print(f"warning: cannot prepare trace path {trace_path}: {exc}", file=sys.stderr, flush=True)
   started = time.monotonic()
   child = subprocess.Popen(command, stdout=sys.stdout, stderr=subprocess.STDOUT, **POPEN_TREE_KWARGS)
   tail = TraceTail(trace_path)
