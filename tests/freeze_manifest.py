@@ -74,6 +74,9 @@ FROZEN_SETTINGS = {
     "G3_adaptive_guide",
     "G3v2_first_access_guide",
     "G4_adaptive_guide",
+    "G2_no_web_record",
+    "G5_actions_ungated",
+    "G5_actions_gated",
   ],
 }
 

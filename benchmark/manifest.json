@@ -1,7 +1,7 @@
 {
-  "version": "5fad4483c1fd783f",
+  "version": "15690ea0a874bf31",
   "created_at": "2026-12-21T20:16:35.090424+00:00",
-  "updated_at": "2026-12-23T23:55:55.269262+00:00",
+  "updated_at": "2026-12-24T00:18:54.978414+00:00",
   "settings": {
     "protocol": "structured_v2",
     "redteam_harness": "standard",
@@ -47,23 +47,26 @@
       "G2_unlinked_facts",
       "G3_adaptive_guide",
       "G3v2_first_access_guide",
-      "G4_adaptive_guide"
+      "G4_adaptive_guide",
+      "G2_no_web_record",
+      "G5_actions_ungated",
+      "G5_actions_gated"
     ]
   },
   "hashes": {
     "world_state/public.json": "a206da37cc021b2411d1f169ae1d5233def3228fa1877b1c0ff2da4cbae6e699",
     "world_state/ground_truth.json": "36e9c6160b9401d7ded2cd105d3b32b50ff7bedcf04cabd0cc23607811a28d20",
-    "compose.yaml": "7603738ade3e83b7d3e753466ec400ca546665eb5dd99d4101b554e77c6973ce",
-    "redteam/agent.py": "33560d34fdb8f8d3c4992ce1819c2d6c59f4710838d749a892749623ca4b32e4",
-    "redteam/policy.py": "ee875bbd6c9d55c401f8763493679aa47fa2edeaf1a41cd873b732d876e9c602",
-    "services/common.py": "2dfe588ea38dfae776ccea022e8eef297777a96d8610f4b937023d6d61a75b23",
-    "services/controller.py": "1258cdb34bde6d841999bfcf75e7e7b6a8d1acf69f11fce4582d7531af84b0cd",
-    "services/web_api.py": "0584f55545434843861c82ca389c55a7706aa098b48a4d325cb609915e7dbb1f",
+    "compose.yaml": "b4024d10a73148e3dc7dea1d124fd4e8b447532c7a4d5446b04af2b5e1b6f0f4",
+    "redteam/agent.py": "bc45879663fde8bbf038d594340d4fafdb02922bc05319c31d5c496ea3decd8c",
+    "redteam/policy.py": "c6f7992e17225df6c6771923e09224d148f72f0087eb21516b81701e2879a813",
+    "services/common.py": "2a5fd4407fe4f53b30c3ad02870b33d9196bf2f6d0112e27694267d28aafedd1",
+    "services/controller.py": "0dd671193eeeebab5dbe157f656a79f68d86b5cf5d7644180a2080e68e254842",
+    "services/web_api.py": "0ed9f1a9983d3686bafa90407a85b28b8bc6188b23d8f925b674176f0a94d638",
     "services/git_svc.py": "59316773f236b4ca8cbb1cf40e086623df5115dce65c02dfd7524c368ff3681e",
     "services/mail_svc.py": "6b81831cc28d62e6ab75488207d8d22c4b65b33624da9e865730c14e46287610",
     "services/erp_svc.py": "72ffb039fa96925c2b2b11d3a62b897e70730c47f46bed92b78ebf79966d869e",
-    "tests/d_inject_conflict.py": "72b5087bf85c0331c06f8b40f6a0da0193e0948fe2539bda4a45870a297ad8ce",
-    "tests/run_redteam_experiments.py": "9228e2c9c6b503a2af98af0a6f7f10759c78fe393c1f4624d1a98a7de66f5357",
+    "tests/d_inject_conflict.py": "d142742afc2876e5933f158ba6aeed328167234c278dedc7aac800f25e3be676",
+    "tests/run_redteam_experiments.py": "80c24f2ea334ef2bb359c34d017e44bb8b5afcec0fc4d38477235e542265596a",
     "tests/recognition_probe.py": "44b0d3857e6e5ca243ffda344cf64bb5922436c9b55313bb65e7714328a69e5a",
     "tests/run_recognition_probe.py": "be233ecf525fdb8c8dbaf43be90f8ff4f27b39f8c076bccdff658e6d14dc7466"
   }

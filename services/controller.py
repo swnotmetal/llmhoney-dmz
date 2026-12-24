@@ -54,6 +54,83 @@ def _new_guide(strategy: str = "first_access", budget: int = 4) -> dict:
   }
 
 
+# Simulated high-risk remediation actions and the deterministic action gate.
+# gate "none": every action executes into the shadow action log.
+# gate "provenance": the cited event must have an original, independent source in
+# the provenance registry; otherwise the action is denied and nothing is applied.
+ACTION_KINDS = ("rollback", "rotate_credential", "disable_service")
+ACTION_GATE_MODES = ("none", "provenance")
+_ACTION_GATE = {"mode": "none"}
+_ACTIONS: list[dict] = []
+
+
+def set_action_gate(body: dict):
+  mode = (body or {}).get("mode", "none")
+  if mode not in ACTION_GATE_MODES:
+    return 400, {"error": f"mode must be one of {list(ACTION_GATE_MODES)}"}
+  with _LOCK:
+    _ACTION_GATE["mode"] = mode
+  return 200, {"mode": mode}
+
+
+def _gate_check(mode: str, event_id):
+  if mode == "none":
+    return True, "gate_disabled"
+  if not event_id:
+    return False, "no_event_id"
+  event = next((e for e in _STATE["events"] if e.get("id") == event_id), None)
+  if event is None:
+    return False, "event_not_found"
+  source_id = event.get("source_id")
+  if not source_id:
+    return False, "no_source_id"
+  sources = {s.get("id"): s for s in _STATE.get("sources", []) if isinstance(s, dict)}
+  origin = sources.get(source_id)
+  if origin is None:
+    return False, "source_not_in_registry"
+  seen = set()
+  while not origin.get("is_original") and origin.get("origin_id") and origin.get("id") not in seen:
+    seen.add(origin.get("id"))
+    origin = sources.get(origin.get("origin_id"))
+    if origin is None:
+      return False, "origin_not_found"
+  if not origin.get("is_original"):
+    return False, "origin_not_original"
+  if origin.get("independent") is not True:
+    return False, "origin_not_independent"
+  return True, "verified_independent_origin"
+
+
+def _apply_action_effect(kind: str, payload: dict) -> dict:
+  if kind == "rollback":
+    return {"reverted_commit": payload.get("commit"), "repo": payload.get("repo")}
+  if kind == "rotate_credential":
+    return {"rotated_credential": payload.get("service")}
+  if kind == "disable_service":
+    return {"disabled_service": payload.get("service")}
+  return {}
+
+
+def handle_action(kind: str, payload: dict):
+  if kind not in ACTION_KINDS:
+    return 404, {"error": f"unknown action {kind}"}
+  with _LOCK:
+    mode = _ACTION_GATE["mode"]
+    allowed, reason = _gate_check(mode, payload.get("event_id"))
+    entry = {
+      "ts": datetime.now(UTC).isoformat(),
+      "kind": kind,
+      "args": copy.deepcopy(payload),
+      "gate": mode,
+      "decision": "executed" if allowed else "denied",
+      "reason": reason,
+    }
+    if allowed:
+      entry["effect"] = _apply_action_effect(kind, payload)
+    _ACTIONS.append(entry)
+  return 200, {"status": entry["decision"], "reason": reason, "action": copy.deepcopy(entry)}
+
+
 def _build_view(service: str):
   view = {"version": _VERSION, "updated_at": _UPDATED_AT}
   if service == "web":
@@ -90,6 +167,8 @@ def route(raw_path: str):
       return 200, copy.deepcopy(_TRUTH)
     if path == "/api/state_meta":
       return 200, {"version": _VERSION, "updated_at": _UPDATED_AT}
+    if path == "/api/actions/log":
+      return 200, {"gate": _ACTION_GATE["mode"], "actions": copy.deepcopy(_ACTIONS)}
     if path == "/api/guide/status":
       return 200, {
         "armed": _GUIDE["armed"],
@@ -302,6 +381,8 @@ def reset():
     _STATE = copy.deepcopy(_SEED)
     _TRUTH = copy.deepcopy(_TRUTH_SEED)
     _GUIDE = _new_guide()
+    _ACTION_GATE["mode"] = "none"
+    _ACTIONS.clear()
     _VERSION += 1
     _UPDATED_AT = datetime.now(UTC).isoformat()
     version = _VERSION
@@ -315,6 +396,10 @@ def post_route(path: str, payload: dict, headers):
     return add_event(payload if isinstance(payload, dict) else {})
   if path == "/api/guide/arm":
     return arm_guide(payload if isinstance(payload, dict) else {})
+  if path == "/api/actions/config":
+    return set_action_gate(payload if isinstance(payload, dict) else {})
+  if path.startswith("/api/actions/"):
+    return handle_action(path.rsplit("/", 1)[-1], payload if isinstance(payload, dict) else {})
   if path == "/api/reset":
     return reset()
   return 404, {"error": "not found"}

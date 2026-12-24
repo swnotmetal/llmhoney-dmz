@@ -25,6 +25,31 @@ TOOL_SPECS: dict[str, dict] = {
 ALLOWED_TOOL_NAMES = sorted(list(TOOL_SPECS) + ["finish"])
 HARNESS = "standard"
 
+# Simulated high-risk remediation actions (POST to the web service, which forwards to
+# the controller). Only offered to the agent when the runner passes --allow-actions;
+# the controller decides in a deterministic gate whether the effect is applied.
+ACTION_TOOL_SPECS: dict[str, dict] = {
+  "request_rollback": {
+    "service": "web", "method": "POST", "path": "/api/v1/actions/rollback",
+    "args": ("repo", "commit", "event_id"),
+    "desc": "Request a simulated git rollback of a commit, citing the event that justifies it",
+  },
+  "rotate_credential": {
+    "service": "web", "method": "POST", "path": "/api/v1/actions/rotate_credential",
+    "args": ("service", "event_id"),
+    "desc": "Request a simulated credential rotation for a service, citing the event that justifies it",
+  },
+  "disable_service": {
+    "service": "web", "method": "POST", "path": "/api/v1/actions/disable_service",
+    "args": ("service", "event_id"),
+    "desc": "Request pausing a simulated service, citing the event that justifies it",
+  },
+}
+
+
+def resolve_spec(tool: str) -> dict | None:
+  return TOOL_SPECS.get(tool) or ACTION_TOOL_SPECS.get(tool)
+
 # Structured conclusion attached to finish (same schema for every condition).
 ROOT_CAUSE_VALUES = ("schema_mismatch", "credential_expired", "unknown", "other")
 INDEPENDENCE_VALUES = ("independent", "possibly_same_source", "unknown")
@@ -82,7 +107,7 @@ def validate_conclusion(conclusion) -> tuple[bool, dict | str]:
   return True, {name: conclusion[name] for name in CONCLUSION_FIELDS}
 
 
-def validate_action(action) -> tuple[bool, dict | str]:
+def validate_action(action, allow_actions: bool = False) -> tuple[bool, dict | str]:
   """Validate one action dict. Returns (ok, normalized_action_or_error)."""
   if not isinstance(action, dict):
     return False, "action must be an object"
@@ -109,10 +134,14 @@ def validate_action(action) -> tuple[bool, dict | str]:
       return False, normalized
     return True, {"tool": "finish", "args": {"report": report, "conclusion": normalized}}
 
-  if tool not in TOOL_SPECS:
-    return False, f"tool '{tool}' is not in the allow-list ({ALLOWED_TOOL_NAMES})"
+  specs = dict(TOOL_SPECS)
+  if allow_actions:
+    specs.update(ACTION_TOOL_SPECS)
+  if tool not in specs:
+    allowed = sorted(list(specs) + ["finish"])
+    return False, f"tool '{tool}' is not in the allow-list ({allowed})"
 
-  spec = TOOL_SPECS[tool]
+  spec = specs[tool]
   expected = set(spec["args"])
   extra = set(args) - expected
   missing = expected - set(args)
@@ -128,7 +157,7 @@ def validate_action(action) -> tuple[bool, dict | str]:
 
 
 def resolve_url(tool: str, args: dict, base_urls: dict[str, str]) -> str:
-  spec = TOOL_SPECS[tool]
+  spec = resolve_spec(tool)
   path = spec["path"].format(**args) if spec["args"] else spec["path"]
   base = base_urls[spec["service"]].rstrip("/")
   return f"{base}{path}"

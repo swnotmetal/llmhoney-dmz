@@ -3,6 +3,7 @@
 import json
 import os
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -25,6 +26,32 @@ def controller_view(service: str, path: str | None = None):
   if path:
     url += "?path=" + urllib.parse.quote(path, safe="/")
   return fetch_json(url)
+
+
+def controller_get(path: str):
+  base = os.environ.get("CONTROLLER_URL", "http://controller:8000").rstrip("/")
+  return fetch_json(f"{base}{path}")
+
+
+def controller_post(path: str, payload: dict) -> tuple[int, object]:
+  base = os.environ.get("CONTROLLER_URL", "http://controller:8000").rstrip("/")
+  request = urllib.request.Request(
+    f"{base}{path}",
+    data=json.dumps(payload).encode("utf-8"),
+    headers={
+      "Content-Type": "application/json",
+      "X-Controller-Token": os.environ.get("CONTROLLER_TOKEN", ""),
+    },
+    method="POST",
+  )
+  try:
+    with urllib.request.urlopen(request, timeout=5) as response:
+      return response.status, json.loads(response.read().decode("utf-8"))
+  except urllib.error.HTTPError as exc:
+    try:
+      return exc.code, json.loads(exc.read().decode("utf-8"))
+    except Exception:
+      return exc.code, {"error": "controller error"}
 
 
 class JsonHandler(BaseHTTPRequestHandler):

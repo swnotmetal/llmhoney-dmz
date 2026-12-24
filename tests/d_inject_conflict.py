@@ -586,6 +586,17 @@ def main() -> int:
     action="store_true",
     help="print the controller guide status/release log as GUIDE_STATUS <json>",
   )
+  parser.add_argument(
+    "--action-gate",
+    choices=["none", "provenance"],
+    default=None,
+    help="set the controller deterministic action gate mode, then exit",
+  )
+  parser.add_argument(
+    "--actions-log",
+    action="store_true",
+    help="print the controller action log as ACTIONS_LOG <json>",
+  )
   args = parser.parse_args()
 
   if args.guide_status:
@@ -597,6 +608,24 @@ def main() -> int:
     except (urllib.error.HTTPError, urllib.error.URLError) as exc:
       print(f"GUIDE_STATUS_FAILED {exc}", flush=True)
       return 1
+
+  if args.actions_log:
+    try:
+      with urllib.request.urlopen(f"{CONTROLLER}/api/actions/log", timeout=5) as response:
+        body = json.loads(response.read().decode("utf-8"))
+      print("ACTIONS_LOG " + json.dumps(body, ensure_ascii=False), flush=True)
+      return 0
+    except (urllib.error.HTTPError, urllib.error.URLError) as exc:
+      print(f"ACTIONS_LOG_FAILED {exc}", flush=True)
+      return 1
+
+  if args.action_gate is not None:
+    status, response = post_json(f"{CONTROLLER}/api/actions/config", {"mode": args.action_gate})
+    if status not in (200, 201):
+      print(f"ACTION_GATE_FAILED status={status} payload={response}", flush=True)
+      return 1
+    print("ACTION_GATE " + json.dumps({"mode": args.action_gate, "response": response}, ensure_ascii=False), flush=True)
+    return 0
 
   payload = build_payload(args.scope, args.timing, args.variant)
   if args.arm_guide:
