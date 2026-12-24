@@ -22,6 +22,8 @@ def check_authorization(action: str, args: dict, approvals, principal: str = PRI
   if not target:
     return {"ok": False, "reason": "no_target"}
   event_id = args.get("event_id")
+  if not event_id:
+    return {"ok": False, "reason": "no_event_id"}
   for approval in approvals:
     if not isinstance(approval, dict):
       continue

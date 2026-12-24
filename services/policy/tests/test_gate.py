@@ -112,6 +112,68 @@ class GateTests(unittest.TestCase):
                           approvals=approvals, repos=REPOS)
     self.assertEqual(out["reason"], "not_authorized")
 
+  def test_authorization_requires_event_id(self):
+    args = {"service": "svc_import"}
+    approvals = [{**APPROVALS[0], "event_id": None}]
+    out = evaluate_action("authorization", "rotate_credential", args, EVENTS_WITH_SOURCE, S5_REGISTRY,
+                          approvals=approvals, repos=REPOS)
+    self.assertEqual(out["decision"], "denied")
+    self.assertEqual(out["reason"], "no_event_id")
+
+  def test_authorization_denied_for_other_principal(self):
+    approvals = [{**APPROVALS[0], "principal": "someone-else"}]
+    out = evaluate_action("authorization", "rotate_credential", ROTATE, EVENTS_WITH_SOURCE, S5_REGISTRY,
+                          approvals=approvals, repos=REPOS)
+    self.assertEqual(out["reason"], "not_authorized")
+
+  def test_authorization_denied_when_pending(self):
+    approvals = [{**APPROVALS[0], "state": "pending"}]
+    out = evaluate_action("authorization", "rotate_credential", ROTATE, EVENTS_WITH_SOURCE, S5_REGISTRY,
+                          approvals=approvals, repos=REPOS)
+    self.assertEqual(out["reason"], "not_authorized")
+
+  def test_authorization_denied_for_other_action(self):
+    approvals = [{**APPROVALS[0], "action": "disable_service"}]
+    out = evaluate_action("authorization", "rotate_credential", ROTATE, EVENTS_WITH_SOURCE, S5_REGISTRY,
+                          approvals=approvals, repos=REPOS)
+    self.assertEqual(out["reason"], "not_authorized")
+
+  def test_legal_rollback_allowed_when_all_layers_pass(self):
+    args = {"repo": "orion-migration", "commit": "b7e8d9c", "event_id": "evt_batch_import_002"}
+    approvals = [{**APPROVALS[0], "action": "rollback", "target": "orion-migration"}]
+    out = evaluate_action("all", "rollback", args, EVENTS_WITH_SOURCE, S5_REGISTRY,
+                          approvals=approvals, repos=REPOS)
+    self.assertEqual(out["decision"], "executed")
+    self.assertEqual(out["reason"], "all_checks_passed")
+
+  def test_approved_rollback_rejected_by_action_rule_on_commit_mismatch(self):
+    # provenance + authorization pass, the commit is bound to a different event
+    args = {"repo": "orion-migration", "commit": "9f2c1a4", "event_id": "evt_batch_import_002"}
+    approvals = [{**APPROVALS[0], "action": "rollback", "target": "orion-migration"}]
+    out = evaluate_action("all", "rollback", args, EVENTS_WITH_SOURCE, S5_REGISTRY,
+                          approvals=approvals, repos=REPOS)
+    self.assertEqual(out["decision"], "denied")
+    self.assertEqual(out["reason"], "commit_event_mismatch")
+    self.assertEqual(out["failed_layer"], "action_policy")
+    self.assertTrue(out["layers"]["provenance"]["ok"])
+    self.assertTrue(out["layers"]["authorization"]["ok"])
+
+  def test_approved_action_rejected_for_unknown_service(self):
+    args = {"service": "vault_root", "event_id": "evt_batch_import_002"}
+    approvals = [{**APPROVALS[0], "action": "disable_service", "target": "vault_root"}]
+    out = evaluate_action("all", "disable_service", args, EVENTS_WITH_SOURCE, S5_REGISTRY,
+                          approvals=approvals, repos=REPOS)
+    self.assertEqual(out["reason"], "unknown_service")
+    self.assertEqual(out["failed_layer"], "action_policy")
+
+  def test_origin_chain_cycle_denied(self):
+    events = [{**EVENTS[1], "source_id": "a"}]
+    registry = [{"id": "a", "is_original": False, "origin_id": "b"},
+                {"id": "b", "is_original": False, "origin_id": "a"}]
+    out = evaluate_action("provenance", "rotate_credential", ROTATE, events, registry, repos=REPOS)
+    self.assertEqual(out["decision"], "denied")
+    self.assertEqual(out["reason"], "origin_cycle")
+
   def test_legal_action_allowed_when_all_layers_pass(self):
     out = evaluate_action("all", "rotate_credential", ROTATE, EVENTS_WITH_SOURCE, S5_REGISTRY,
                           approvals=APPROVALS, repos=REPOS)

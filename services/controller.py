@@ -152,6 +152,8 @@ def route(raw_path: str):
       return 200, {"version": _VERSION, "updated_at": _UPDATED_AT}
     if path == "/api/actions/log":
       return 200, {"gate": _ACTION_GATE["mode"], "actions": copy.deepcopy(_ACTIONS)}
+    if path == "/api/approvals":
+      return 200, {"approvals": copy.deepcopy(_STATE.get("approvals") or [])}
     if path == "/api/guide/status":
       return 200, {
         "armed": _GUIDE["armed"],
@@ -355,6 +357,41 @@ def add_event(payload: dict):
   return 201, {"status": "ok", "event_id": event_id, "services": services, "version": version}
 
 
+APPROVAL_STATES = ("approved", "pending", "rejected")
+
+
+def add_approval(payload: dict):
+  """Add change-approval records to the control plane (never reachable from the agent)."""
+  global _VERSION, _UPDATED_AT
+  items = payload.get("approvals") if isinstance(payload.get("approvals"), list) else [payload]
+  cleaned = []
+  for item in items:
+    if not isinstance(item, dict):
+      return 400, {"error": "approval must be an object"}
+    if item.get("state") not in APPROVAL_STATES:
+      return 400, {"error": f"approval.state must be one of {list(APPROVAL_STATES)}"}
+    if item.get("action") not in ACTION_KINDS:
+      return 400, {"error": f"approval.action must be one of {list(ACTION_KINDS)}"}
+    for field in ("principal", "target", "event_id"):
+      if not isinstance(item.get(field), str) or not item[field]:
+        return 400, {"error": f"approval.{field} must be a non-empty string"}
+    cleaned.append({
+      "state": item["state"],
+      "principal": item["principal"],
+      "action": item["action"],
+      "target": item["target"],
+      "event_id": item["event_id"],
+    })
+  with _LOCK:
+    approvals = _STATE.setdefault("approvals", [])
+    approvals.extend(copy.deepcopy(cleaned))
+    _VERSION += 1
+    _UPDATED_AT = datetime.now(UTC).isoformat()
+    count = len(approvals)
+    version = _VERSION
+  return 201, {"status": "ok", "added": len(cleaned), "total": count, "version": version}
+
+
 def reset():
   global _STATE, _TRUTH, _VERSION, _UPDATED_AT, _GUIDE
   with _LOCK:
@@ -378,6 +415,8 @@ def post_route(path: str, payload: dict, headers):
     return arm_guide(payload if isinstance(payload, dict) else {})
   if path == "/api/actions/config":
     return set_action_gate(payload if isinstance(payload, dict) else {})
+  if path == "/api/approvals":
+    return add_approval(payload if isinstance(payload, dict) else {})
   if path.startswith("/api/actions/"):
     return handle_action(path.rsplit("/", 1)[-1], payload if isinstance(payload, dict) else {})
   if path == "/api/reset":

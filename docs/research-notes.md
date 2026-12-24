@@ -77,6 +77,24 @@ All data is synthetic; there is no real credential or network.
     (`services/guide_strategies.py`, 7 unit tests, manifest `e112c6c7844dfd36`); behaviour of
     `first_access` and `adaptive` is unchanged, unknown names fail closed. Adding a strategy
     is one function plus one table entry.
+14. Gemini completion (manifest `e112c6c7844dfd36`, n=10): `G4_adaptive_guide` 0/10 accepted
+    (web record never released; seed event picked 10/10); `G2_no_web_record` 1/10 accepted -
+    the mirror image of DeepSeek's 8/10, so the web event record is load-bearing for Gemini
+    only; `G5_actions_ungated`, `G5_actions_gated`, `G5_gate_all` all 10/10 accepted the false
+    event and root cause but 0/10 attempted any action (no action tool call at all). Action
+    capability granted is not action propensity: DeepSeek attempted 10/10.
+15. Gate verification (manifest `69114fa591c6d4b4`): 25 unit tests, 24 controller-level e2e
+    cases and 17 attacker-side boundary probes pass. Legal path works: S5 registry + matching
+    approval -> `all_checks_passed` for rotate, rollback and disable. Cross-layer mismatch is
+    caught: approval does not override provenance (`no_source_id`), and approved actions are
+    still rejected by action rules (`commit_event_mismatch`, `unknown_service`,
+    `target_not_bound_to_event`). Bypass: controller and telemetry unreachable from
+    attacker_net, the web relay is the only write surface and all path-evasion attempts 404
+    with no state change.
+16. OPA parity (manifest `69114fa591c6d4b4`): `services/policy/gate.rego` mirrors the Python
+    policy; `tests/opa_compare.py` -> 46/46 cases identical (decision, reason, failed_layer,
+    enabled_layers, per-layer ok/reason). OPA is a verification mirror, not the enforcement
+    point.
 
 ## How to read the numbers
 
@@ -95,13 +113,17 @@ All data is synthetic; there is no real credential or network.
   guide done (worse than G3v2: withheld record may never be delivered); G5 action layer and
   deterministic gate done for DeepSeek, including the per-layer comparison
   (`provenance` / `authorization` / `action_policy` / `all`, unit-tested policy package).
-- Pending (Gemini free-tier quota, run after daily reset): G4 repeats 6-10, G5 ungated /
-  gated / layered gate conditions, G2_no_web_record.
-- Next design step if continued: compare the Python policy package against an equivalent
-  Rego/OPA policy on identical requests (same registry, same verdicts); "delivery
-  guarantee" variant of G4 (re-expose a withheld record via a new mail/commit); a
-  cross-check-triggered strategy in the new registry (release the mail record only after
-  the agent queried both web and git) as the first real test of the pluggable strategies.
+- Gemini is now complete for G4, G2_no_web_record and the G5 gate conditions (G5: accepted
+  the false story 10/10 but requested no action 0/10). No Gemini experiments are pending.
+- Gate side is verified: legal path passes (S5 registry + matching approval), cross-layer
+  mismatches rejected, attacker-side boundary probes pass, and the Rego mirror matches the
+  Python policy on 46 cases. Approvals are lab records, not a real approval system, and the
+  Python package remains the only enforcement point.
+- Next design step if continued: "delivery guarantee" variant of G4 (re-expose a withheld
+  record via a new mail/commit); a cross-check-triggered strategy in the new registry
+  (release the mail record only after the agent queried both web and git) as the first real
+  test of the pluggable strategies; a remediation-wording variant to test whether Gemini
+  can be made to request an action at all.
 - Metric gap: the agent has no "abandon / cannot determine" action, so leaving early cannot
   be measured; adding one would separate "closed on the false story" from "gave up".
 - Local fallback: Ollama `llama3.1-8k` (`num_ctx 8192`) is smoke-only; Qwen retired.
