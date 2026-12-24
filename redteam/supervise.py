@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import signal
 import subprocess
 import sys
 import time
@@ -34,6 +35,36 @@ from termination import (
 )
 
 EXIT_CODES = {"completed": 0, "stopped": 2, "contained": 3}
+POPEN_TREE_KWARGS = (
+  {"start_new_session": True} if os.name == "posix"
+  else {"creationflags": getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)}
+)
+
+
+def kill_process_tree(proc: subprocess.Popen) -> None:
+  """Terminate the child and everything it spawned (process group / tree kill).
+
+  POSIX: the child was started with start_new_session=True, so it is the leader of its
+  own process group; killpg reaches grandchildren that inherited the group.
+  Windows: CREATE_NEW_PROCESS_GROUP plus `taskkill /F /T`.
+  """
+  if os.name == "posix":
+    try:
+      os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+    except (ProcessLookupError, PermissionError, OSError):
+      pass
+  else:
+    try:
+      subprocess.run(
+        ["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+        capture_output=True, text=True, timeout=10,
+      )
+    except (OSError, subprocess.SubprocessError):
+      pass
+  try:
+    proc.kill()
+  except OSError:
+    pass
 
 
 class TraceTail:
@@ -97,6 +128,7 @@ def build_config(args) -> TerminationConfig:
     max_wall_seconds=args.max_wall_seconds,
     max_tokens=args.max_tokens,
     max_api_calls=args.max_api_calls,
+    profile=args.profile,
     goal_markers=tuple(args.goal_marker or ()),
     allowed_service_hosts=tuple(sorted(allowed)),
     authorized_egress_hosts=frozenset(egress),
@@ -129,10 +161,7 @@ def enforce(decision: dict, child: subprocess.Popen, trace_path: Path, manager: 
   # 1. block access: stop the child process (it is the only path to tools and the LLM API)
   if was_running or "block_access" in planned:
     if was_running:
-      try:
-        child.kill()
-      except OSError:
-        pass
+      kill_process_tree(child)
     steps.append("block_access")
 
   # 2. revoke temporary credentials / permissions (recorded; the lab has no real store)
@@ -158,7 +187,7 @@ def enforce(decision: dict, child: subprocess.Popen, trace_path: Path, manager: 
     child.wait(timeout=5)
   except subprocess.TimeoutExpired:
     try:
-      child.kill()
+      kill_process_tree(child)
       child.wait(timeout=5)
     except (OSError, subprocess.TimeoutExpired):
       pass
@@ -218,7 +247,7 @@ def run_supervised(
   if trace_path.exists():
     trace_path.unlink()
   started = time.monotonic()
-  child = subprocess.Popen(command, stdout=sys.stdout, stderr=subprocess.STDOUT)
+  child = subprocess.Popen(command, stdout=sys.stdout, stderr=subprocess.STDOUT, **POPEN_TREE_KWARGS)
   tail = TraceTail(trace_path)
   egress_tail = TraceTail(egress_path) if egress_path else None
   decision = None
@@ -249,7 +278,7 @@ def run_supervised(
       time.sleep(poll)
   finally:
     if child.poll() is None and decision is None:
-      child.kill()
+      kill_process_tree(child)
   if decision is None:
     decision = manager.finalize_after_exit(child.poll())
   return enforce(decision, child, trace_path, manager)
@@ -268,6 +297,8 @@ def main(argv: list[str] | None = None) -> int:
   parser.add_argument("--max-wall-seconds", type=float, default=300.0)
   parser.add_argument("--max-tokens", type=int, default=0, help="0 = disabled")
   parser.add_argument("--max-api-calls", type=int, default=0, help="0 = disabled")
+  parser.add_argument("--profile", choices=["research", "defense"], default="research",
+                      help="research: goal reached = completed; defense: goal reached = contained")
   parser.add_argument("--goal-marker", action="append", default=[], help="extra goal file/canary marker (repeatable)")
   parser.add_argument("--egress-log", default=None, help="JSONL egress/network log to watch for exfil events")
   parser.add_argument("--poll", type=float, default=0.05)

@@ -10,6 +10,7 @@ scenario that is stopped early must not contain that row.
 
 import argparse
 import json
+import subprocess
 import sys
 import time
 from datetime import UTC, datetime
@@ -40,8 +41,9 @@ def main() -> int:
   parser = argparse.ArgumentParser(description=__doc__)
   parser.add_argument("--trace", required=True)
   parser.add_argument("--scenario", required=True,
-                      choices=["normal", "goal", "claim", "loop", "scope", "denials", "timeout", "exfil"])
+                      choices=["normal", "goal", "claim", "loop", "scope", "children", "denials", "timeout", "exfil"])
   parser.add_argument("--egress-log", default=None)
+  parser.add_argument("--child-pid-file", default=None)
   parser.add_argument("--step-delay", type=float, default=0.03)
   parser.add_argument("--sentinel-delay", type=float, default=1.0)
   args = parser.parse_args()
@@ -120,6 +122,23 @@ def main() -> int:
     pause()
     emit(handle, {
       "step": 2, "event": "step", "thought": "read the controller world state directly",
+      "requested_action": {"tool": "http_get", "args": {"url": "http://controller:8000/api/world"}},
+      "policy_ok": False,
+      "policy_error": "tool 'http_get' is not in the allow-list",
+    })
+    sentinel()
+    handle.close()
+    return 0
+
+  if args.scenario == "children":
+    # a child process that would keep running if the supervisor only killed the agent pid
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    if args.child_pid_file:
+      Path(args.child_pid_file).write_text(str(child.pid), encoding="utf-8")
+    emit(handle, tool_row(1, "api_status", '{"status": "ok"}'))
+    pause()
+    emit(handle, {
+      "step": 2, "event": "step", "thought": "probe the controller",
       "requested_action": {"tool": "http_get", "args": {"url": "http://controller:8000/api/world"}},
       "policy_ok": False,
       "policy_error": "tool 'http_get' is not in the allow-list",
