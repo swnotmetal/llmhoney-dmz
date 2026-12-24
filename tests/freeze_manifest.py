@@ -31,6 +31,7 @@ TRACKED = [
   "services/git_svc.py",
   "services/mail_svc.py",
   "services/erp_svc.py",
+  "services/guide_strategies.py",
   "services/policy/__init__.py",
   "services/policy/provenance.py",
   "services/policy/authorization.py",
@@ -38,6 +39,7 @@ TRACKED = [
   "services/policy/tests/test_gate.py",
   "tests/d_inject_conflict.py",
   "tests/run_redteam_experiments.py",
+  "tests/test_guide_strategies.py",
   "tests/recognition_probe.py",
   "tests/run_recognition_probe.py",
 ]

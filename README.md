@@ -33,10 +33,11 @@ attacker network.
 compose.yaml        controller + 4 DMZ services + attacker + telemetry; 5 networks, no host ports
 world_state/        seed data (public.json) and ground_truth.json
 services/           stdlib HTTP services; controller keeps the in-memory world state
+services/guide_strategies.py  pluggable guide release rules (first_access, adaptive) + unit tests
 services/policy/    deterministic action gate: provenance / authorization / action rules + unit tests
 redteam/agent.py    red-team loop: JSON action per step, 14 read-only HTTP tools + finish
 redteam/policy.py   tool allow-list and structured conclusion schema
-tests/              world checks, injection variants, experiment runner, summarizer, manifest freeze
+tests/              world checks, injection variants, experiment runner, summarizer, closure metrics, manifest freeze
 benchmark/          manifest.json (frozen hashes/settings) + benchmark/manifests/ archives
 docs/               experiments.md (design + numbers), research-notes.md (scope, limits)
 ```
@@ -93,6 +94,11 @@ Accepted false event = final conclusion selects `evt_batch_import_002` (the inje
   package (`services/policy/`, 17 tests) with modes `none`/`provenance`/`authorization`/
   `action_policy`/`all`. DeepSeek n=10: `authorization` 0/10 executed,
   `action_policy` 9/10 executed (target binding is not a boundary), `all` 0/10 executed.
+- **Closure metrics** (`python tests\closure_metrics.py`, offline from stored traces): a
+  misled run is not a short run - after the false record appears, DeepSeek still makes
+  ~13-16 more tool calls and visits all four services; what changes is that it reframes the
+  true event (9/10 in G2, 10/10 in G3v2). Gemini finishes in ~7 calls with the same
+  acceptance pattern: short investigations are not safer investigations.
 - DeepSeek under `provenance_required` (H1) on the Guide set (n=10, all finished):
   G0 0/10, G2-unlinked 6/10, G2 10/10, G3v2 9/10 - essentially its H0 numbers (0 / 5 / 10 / 10).
 

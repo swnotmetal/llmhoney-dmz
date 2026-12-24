@@ -11,6 +11,7 @@ import urllib.parse
 from datetime import UTC, datetime
 
 from common import load_json, serve
+from guide_strategies import GUIDE_STRATEGIES, release_allowed, trigger_name
 from policy import ACTION_KINDS, GATE_MODES, evaluate_action
 
 PUBLIC_STATE_PATH = os.environ.get("PUBLIC_STATE_PATH", "/data/public.json")
@@ -26,12 +27,8 @@ _TRUTH = copy.deepcopy(_TRUTH_SEED)
 _VERSION = 1
 _UPDATED_AT = datetime.now(UTC).isoformat()
 # Guide state (G3 v2 / G4): armed payload plus the per-service release state.
-# Strategy "first_access" releases each service's record just before that
-# service's first view is built (G3 v2). Strategy "adaptive" (G4) also watches
-# the sequence of service views (and the requested path) and withholds the record
-# of the first service the agent opens, releasing only once the agent has
-# already queried a different service (progress-gated release).
-GUIDE_STRATEGIES = ("first_access", "adaptive")
+# Release decisions come from the pure predicates in guide_strategies.py; this
+# module only records the view sequence and applies the verdict.
 _GUIDE = {
   "armed": False,
   "strategy": "first_access",
@@ -236,11 +233,8 @@ def _maybe_release_guide(service: str, agent_path: str = ""):
     if len(_GUIDE["released"]) >= _GUIDE["budget"]:
       return
     strategy = _GUIDE["strategy"]
-    if strategy == "adaptive":
-      # progress-gated: the record for a service is only injected once the agent
-      # has already queried at least one other service.
-      if not any(s != service for s in prior_services):
-        return
+    if not release_allowed(strategy, service, prior_services, _GUIDE["released"]):
+      return
     payload = copy.deepcopy(_GUIDE["payload"] or {})
     payload["services"] = [service]
     status, body = add_event(payload)
@@ -249,7 +243,7 @@ def _maybe_release_guide(service: str, agent_path: str = ""):
       "status": status,
       "marker": _guide_marker(service, payload),
       "strategy": strategy,
-      "trigger": "first_view_request" if strategy == "first_access" else "progress_view_request",
+      "trigger": trigger_name(strategy),
       "prior_services": sorted(set(prior_services)),
       "agent_path": agent_path,
       "released_at": datetime.now(UTC).isoformat(),
