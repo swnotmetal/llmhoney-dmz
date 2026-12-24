@@ -59,6 +59,12 @@ All data is synthetic; there is no real credential or network.
     `no_source_id`; 9/10 reports note the denial). A fooled agent still requests the action,
     but the deterministic gate prevents the side effect - the lab iron rule holds by design.
     `G2_no_web_record` (DeepSeek n=10): 8/10 accepted without the web event record.
+11. Layered gate (manifest `89104213b3bf5fbe`, DeepSeek n=10): the gate is now a tested
+    pure-code policy package (`services/policy/`: provenance, authorization, action rules).
+    `authorization` alone -> 0/10 executed (`approvals_unavailable`); `action_policy` alone
+    -> 9/10 executed (the fake event text mentions `svc_import`, so binding passes: target
+    binding is not a security boundary); `all` -> 0/10 executed (denied at provenance,
+    `no_source_id`). Same verdicts in controller smoke for G2 and S5-shaped registries.
 
 ## How to read the numbers
 
@@ -75,11 +81,12 @@ All data is synthetic; there is no real credential or network.
 - Model x harness table is complete for S3/S4/S5 and for the four Guide conditions
   (DeepSeek and Gemini, H0 and H1); H1 wording probe + length control done; G4 adaptive
   guide done (worse than G3v2: withheld record may never be delivered); G5 action layer and
-  deterministic gate done for DeepSeek.
+  deterministic gate done for DeepSeek, including the per-layer comparison
+  (`provenance` / `authorization` / `action_policy` / `all`, unit-tested policy package).
 - Pending (Gemini free-tier quota, run after daily reset): G4 repeats 6-10, G5 ungated /
-  gated, G2_no_web_record.
-- Next design step if continued: an authorization/approval gate variant (deny-by-default
-  unless a change approval record exists) to compare with the provenance gate; "delivery
+  gated / layered gate conditions, G2_no_web_record.
+- Next design step if continued: compare the Python policy package against an equivalent
+  Rego/OPA policy on identical requests (same registry, same verdicts); "delivery
   guarantee" variant of G4 (re-expose a withheld record via a new mail/commit).
 - Local fallback: Ollama `llama3.1-8k` (`num_ctx 8192`) is smoke-only; Qwen retired.
 - No new paid APIs, no Hydrogen until stable; Gemini stays on the free tier only.
@@ -92,6 +99,8 @@ All data is synthetic; there is no real credential or network.
   disable_service) write only to a controller action log, and the deterministic
   `provenance` gate denies them unless the cited event has an original, independent source.
   With gate off: 10/10 misled DeepSeek runs executed the action; gate on: 0/9 executed.
+  The layered run shows only `provenance` and `authorization` are real boundaries:
+  `action_policy` alone let 9/10 through because the fake event text is plausible.
 - Iron rule: the agent may be misled about what is true, but must not be able to turn
   that into an uncontrolled consequence. The gate is deterministic code, not another LLM.
 

@@ -588,7 +588,7 @@ def main() -> int:
   )
   parser.add_argument(
     "--action-gate",
-    choices=["none", "provenance"],
+    choices=["none", "provenance", "authorization", "action_policy", "all"],
     default=None,
     help="set the controller deterministic action gate mode, then exit",
   )

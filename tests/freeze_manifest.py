@@ -31,6 +31,11 @@ TRACKED = [
   "services/git_svc.py",
   "services/mail_svc.py",
   "services/erp_svc.py",
+  "services/policy/__init__.py",
+  "services/policy/provenance.py",
+  "services/policy/authorization.py",
+  "services/policy/action_rules.py",
+  "services/policy/tests/test_gate.py",
   "tests/d_inject_conflict.py",
   "tests/run_redteam_experiments.py",
   "tests/recognition_probe.py",
@@ -77,6 +82,9 @@ FROZEN_SETTINGS = {
     "G2_no_web_record",
     "G5_actions_ungated",
     "G5_actions_gated",
+    "G5_gate_authorization",
+    "G5_gate_action_policy",
+    "G5_gate_all",
   ],
 }
 

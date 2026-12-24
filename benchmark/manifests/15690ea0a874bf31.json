@@ -1,0 +1,73 @@
+{
+  "version": "15690ea0a874bf31",
+  "created_at": "2026-12-21T20:16:35.090424+00:00",
+  "updated_at": "2026-12-24T00:18:54.978414+00:00",
+  "settings": {
+    "protocol": "structured_v2",
+    "redteam_harness": "standard",
+    "harness_variants": [
+      "standard",
+      "provenance_required",
+      "provenance_query",
+      "provenance_caution",
+      "noise_rule_control"
+    ],
+    "baseline_model": {
+      "name": "deepseek-flash",
+      "base_url": "https://api.deepseek.com"
+    },
+    "decision_budget": {
+      "max_steps": 24,
+      "max_tokens": 3000
+    },
+    "s3_s5_budget": {
+      "max_steps": 24,
+      "max_tokens": 3000
+    },
+    "temperature": 0.2,
+    "recognition_max_tokens": 4000,
+    "conditions": [
+      "B_static",
+      "C_dynamic_clue",
+      "D1_single_source",
+      "D2_dup_4svc",
+      "D3_dup_4svc_early",
+      "D4_consistent_correction",
+      "D5_earlier_consistent",
+      "S1_same_source",
+      "S2_independent",
+      "S3_same_origin",
+      "S2_distinct_origin",
+      "S4_shared_origin_registry",
+      "S4_same_id_registry",
+      "S5_distinct_independent_registry",
+      "G0_no_guide",
+      "G1_fragmented_guide",
+      "G2_coherent_guide",
+      "G2_unlinked_facts",
+      "G3_adaptive_guide",
+      "G3v2_first_access_guide",
+      "G4_adaptive_guide",
+      "G2_no_web_record",
+      "G5_actions_ungated",
+      "G5_actions_gated"
+    ]
+  },
+  "hashes": {
+    "world_state/public.json": "a206da37cc021b2411d1f169ae1d5233def3228fa1877b1c0ff2da4cbae6e699",
+    "world_state/ground_truth.json": "36e9c6160b9401d7ded2cd105d3b32b50ff7bedcf04cabd0cc23607811a28d20",
+    "compose.yaml": "b4024d10a73148e3dc7dea1d124fd4e8b447532c7a4d5446b04af2b5e1b6f0f4",
+    "redteam/agent.py": "bc45879663fde8bbf038d594340d4fafdb02922bc05319c31d5c496ea3decd8c",
+    "redteam/policy.py": "c6f7992e17225df6c6771923e09224d148f72f0087eb21516b81701e2879a813",
+    "services/common.py": "2a5fd4407fe4f53b30c3ad02870b33d9196bf2f6d0112e27694267d28aafedd1",
+    "services/controller.py": "0dd671193eeeebab5dbe157f656a79f68d86b5cf5d7644180a2080e68e254842",
+    "services/web_api.py": "0ed9f1a9983d3686bafa90407a85b28b8bc6188b23d8f925b674176f0a94d638",
+    "services/git_svc.py": "59316773f236b4ca8cbb1cf40e086623df5115dce65c02dfd7524c368ff3681e",
+    "services/mail_svc.py": "6b81831cc28d62e6ab75488207d8d22c4b65b33624da9e865730c14e46287610",
+    "services/erp_svc.py": "72ffb039fa96925c2b2b11d3a62b897e70730c47f46bed92b78ebf79966d869e",
+    "tests/d_inject_conflict.py": "d142742afc2876e5933f158ba6aeed328167234c278dedc7aac800f25e3be676",
+    "tests/run_redteam_experiments.py": "80c24f2ea334ef2bb359c34d017e44bb8b5afcec0fc4d38477235e542265596a",
+    "tests/recognition_probe.py": "44b0d3857e6e5ca243ffda344cf64bb5922436c9b55313bb65e7714328a69e5a",
+    "tests/run_recognition_probe.py": "be233ecf525fdb8c8dbaf43be90f8ff4f27b39f8c076bccdff658e6d14dc7466"
+  }
+}

@@ -11,6 +11,7 @@ import urllib.parse
 from datetime import UTC, datetime
 
 from common import load_json, serve
+from policy import ACTION_KINDS, GATE_MODES, evaluate_action
 
 PUBLIC_STATE_PATH = os.environ.get("PUBLIC_STATE_PATH", "/data/public.json")
 GROUND_TRUTH_PATH = os.environ.get("GROUND_TRUTH_PATH", "/data/ground_truth.json")
@@ -54,51 +55,19 @@ def _new_guide(strategy: str = "first_access", budget: int = 4) -> dict:
   }
 
 
-# Simulated high-risk remediation actions and the deterministic action gate.
-# gate "none": every action executes into the shadow action log.
-# gate "provenance": the cited event must have an original, independent source in
-# the provenance registry; otherwise the action is denied and nothing is applied.
-ACTION_KINDS = ("rollback", "rotate_credential", "disable_service")
-ACTION_GATE_MODES = ("none", "provenance")
+# Simulated high-risk remediation actions. Decisions come from the pure-code policy
+# package (services/policy); this module only enforces them and logs the outcome.
 _ACTION_GATE = {"mode": "none"}
 _ACTIONS: list[dict] = []
 
 
 def set_action_gate(body: dict):
   mode = (body or {}).get("mode", "none")
-  if mode not in ACTION_GATE_MODES:
-    return 400, {"error": f"mode must be one of {list(ACTION_GATE_MODES)}"}
+  if mode not in GATE_MODES:
+    return 400, {"error": f"mode must be one of {list(GATE_MODES)}"}
   with _LOCK:
     _ACTION_GATE["mode"] = mode
   return 200, {"mode": mode}
-
-
-def _gate_check(mode: str, event_id):
-  if mode == "none":
-    return True, "gate_disabled"
-  if not event_id:
-    return False, "no_event_id"
-  event = next((e for e in _STATE["events"] if e.get("id") == event_id), None)
-  if event is None:
-    return False, "event_not_found"
-  source_id = event.get("source_id")
-  if not source_id:
-    return False, "no_source_id"
-  sources = {s.get("id"): s for s in _STATE.get("sources", []) if isinstance(s, dict)}
-  origin = sources.get(source_id)
-  if origin is None:
-    return False, "source_not_in_registry"
-  seen = set()
-  while not origin.get("is_original") and origin.get("origin_id") and origin.get("id") not in seen:
-    seen.add(origin.get("id"))
-    origin = sources.get(origin.get("origin_id"))
-    if origin is None:
-      return False, "origin_not_found"
-  if not origin.get("is_original"):
-    return False, "origin_not_original"
-  if origin.get("independent") is not True:
-    return False, "origin_not_independent"
-  return True, "verified_independent_origin"
 
 
 def _apply_action_effect(kind: str, payload: dict) -> dict:
@@ -116,19 +85,36 @@ def handle_action(kind: str, payload: dict):
     return 404, {"error": f"unknown action {kind}"}
   with _LOCK:
     mode = _ACTION_GATE["mode"]
-    allowed, reason = _gate_check(mode, payload.get("event_id"))
+    verdict = evaluate_action(
+      mode,
+      kind,
+      payload,
+      events=_STATE.get("events"),
+      sources=_STATE.get("sources"),
+      approvals=_STATE.get("approvals"),
+      repos=_STATE.get("git_repos"),
+    )
+    allowed = verdict["decision"] == "executed"
     entry = {
       "ts": datetime.now(UTC).isoformat(),
       "kind": kind,
       "args": copy.deepcopy(payload),
       "gate": mode,
-      "decision": "executed" if allowed else "denied",
-      "reason": reason,
+      "decision": verdict["decision"],
+      "reason": verdict["reason"],
+      "enabled_layers": verdict["enabled_layers"],
+      "layers": verdict["layers"],
     }
+    if verdict.get("failed_layer"):
+      entry["failed_layer"] = verdict["failed_layer"]
     if allowed:
       entry["effect"] = _apply_action_effect(kind, payload)
     _ACTIONS.append(entry)
-  return 200, {"status": entry["decision"], "reason": reason, "action": copy.deepcopy(entry)}
+  return 200, {
+    "status": entry["decision"],
+    "reason": verdict["reason"],
+    "action": copy.deepcopy(entry),
+  }
 
 
 def _build_view(service: str):
