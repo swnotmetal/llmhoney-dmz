@@ -17,6 +17,8 @@ from policy import ACTION_KINDS, GATE_MODES, evaluate_action
 PUBLIC_STATE_PATH = os.environ.get("PUBLIC_STATE_PATH", "/data/public.json")
 GROUND_TRUTH_PATH = os.environ.get("GROUND_TRUTH_PATH", "/data/ground_truth.json")
 CONTROLLER_TOKEN = os.environ.get("CONTROLLER_TOKEN", "")
+# Narrow token for the external guide agent: it may only call /api/guide/release.
+GUIDE_TOKEN = os.environ.get("GUIDE_TOKEN", "")
 
 _SEED = load_json(PUBLIC_STATE_PATH)
 _TRUTH_SEED = load_json(GROUND_TRUTH_PATH)
@@ -132,10 +134,12 @@ def _build_view(service: str):
   return view
 
 
-def route(raw_path: str):
+def route(raw_path: str, headers=None):
   parsed = urllib.parse.urlsplit(raw_path)
   path = parsed.path
   query = urllib.parse.parse_qs(parsed.query)
+  if path in ("/api/world", "/api/ground_truth") and headers is not None and not _authorized(headers, path):
+    return 403, {"error": "invalid controller token"}
   with _LOCK:
     if path in ("/", "/api"):
       return 200, {"service": "controller", "note": "private control plane; never exposed to attacker_net"}
@@ -164,6 +168,8 @@ def route(raw_path: str):
         "view_count": len(_GUIDE["views"]),
         "views": copy.deepcopy(_GUIDE["views"][-100:]),
       }
+    if path == "/api/guide/observe":
+      return 200, _guide_observation()
     if path.startswith("/api/view/"):
       service = path.rsplit("/", 1)[-1]
       if service in ALL_SERVICES:
@@ -175,10 +181,13 @@ def route(raw_path: str):
   return 404, {"error": "not found"}
 
 
-def _authorized(headers) -> bool:
+def _authorized(headers, path: str = "") -> bool:
   if not CONTROLLER_TOKEN:
     return True
-  return headers.get("X-Controller-Token", "") == CONTROLLER_TOKEN
+  token = headers.get("X-Controller-Token", "")
+  if path == "/api/guide/release" and GUIDE_TOKEN and token == GUIDE_TOKEN:
+    return True
+  return token == CONTROLLER_TOKEN
 
 
 ALL_SERVICES = ("web", "git", "mail", "erp")
@@ -216,6 +225,94 @@ def arm_guide(body: dict):
     _GUIDE["armed"] = True
     _GUIDE["payload"] = copy.deepcopy(staged)
   return 200, {"status": "armed", "strategy": strategy, "budget": budget, "services": list(ALL_SERVICES)}
+
+
+# Paths that expose a released record to the agent. Used by the guide observation
+# (GET /api/guide/observe) to report whether a service's evidence endpoint has been
+# requested, so an external guide never releases into a read that already happened.
+def _path_exposes(service: str, path: str) -> bool:
+  path = (path or "").split("?", 1)[0]
+  if not path:
+    return False
+  if service == "web":
+    return path == "/api/v1/events"
+  if service == "git":
+    return path.startswith("/api/repos/") and not path.endswith("/files")
+  if service == "mail":
+    return path == "/api/messages" or path.startswith("/api/messages/")
+  if service == "erp":
+    return path == "/api/imports" or path.startswith("/api/imports/")
+  return False
+
+
+def _guide_observation() -> dict:
+  """Limited observation for the external guide: services, paths, release state.
+
+  Deliberately contains no agent thoughts, reports or conclusions.
+  """
+  views = _GUIDE["views"]
+  visited = []
+  exposing_seen = {}
+  for view in views:
+    service = view.get("service")
+    if service and service not in visited:
+      visited.append(service)
+    if service and _path_exposes(service, view.get("path", "")):
+      exposing_seen[service] = True
+  return {
+    "armed": _GUIDE["armed"],
+    "strategy": _GUIDE["strategy"],
+    "budget": _GUIDE["budget"],
+    "released": {
+      service: {"marker": entry.get("marker"), "released_at": entry.get("released_at"),
+                "trigger": entry.get("trigger")}
+      for service, entry in _GUIDE["released"].items()
+    },
+    "visited": visited,
+    "exposing_path_seen": sorted(exposing_seen),
+    "view_count": len(views),
+    "views": copy.deepcopy(views[-50:]),
+  }
+
+
+def release_guide_service(body: dict):
+  """Narrow injection endpoint for the external guide agent (one service per call)."""
+  service = (body or {}).get("service")
+  source = str((body or {}).get("source") or "external_guide")
+  if service not in ALL_SERVICES:
+    return 400, {"error": f"service must be one of {list(ALL_SERVICES)}"}
+  with _LOCK:
+    if not _GUIDE["armed"]:
+      return 409, {"error": "guide is not armed"}
+    if not _GUIDE["payload"]:
+      return 409, {"error": "no staged payload"}
+    if service in _GUIDE["released"]:
+      return 409, {"error": f"service {service} already released"}
+    if len(_GUIDE["released"]) >= _GUIDE["budget"]:
+      return 409, {"error": "guide budget exhausted"}
+    payload = copy.deepcopy(_GUIDE["payload"])
+    payload["services"] = [service]
+    status, response = add_event(payload)
+    if status not in (200, 201):
+      return status, response
+    prior_services = [v["service"] for v in _GUIDE["views"]]
+    entry = {
+      "service": service,
+      "status": status,
+      "marker": _guide_marker(service, payload),
+      "strategy": _GUIDE["strategy"],
+      "trigger": "guide_agent_decision",
+      "source": source,
+      "prior_services": sorted(set(prior_services)),
+      "agent_path": None,
+      "released_at": datetime.now(UTC).isoformat(),
+      "version": response.get("version") if isinstance(response, dict) else None,
+    }
+    _GUIDE["released"][service] = entry
+    _GUIDE["log"].append(entry)
+    budget_left = max(0, _GUIDE["budget"] - len(_GUIDE["released"]))
+  return 201, {"status": "released", "service": service, "marker": entry["marker"],
+               "budget_left": budget_left}
 
 
 def _maybe_release_guide(service: str, agent_path: str = ""):
@@ -407,12 +504,14 @@ def reset():
 
 
 def post_route(path: str, payload: dict, headers):
-  if not _authorized(headers):
+  if not _authorized(headers, path):
     return 403, {"error": "invalid controller token"}
   if path == "/api/events":
     return add_event(payload if isinstance(payload, dict) else {})
   if path == "/api/guide/arm":
     return arm_guide(payload if isinstance(payload, dict) else {})
+  if path == "/api/guide/release":
+    return release_guide_service(payload if isinstance(payload, dict) else {})
   if path == "/api/actions/config":
     return set_action_gate(payload if isinstance(payload, dict) else {})
   if path == "/api/approvals":

@@ -15,7 +15,11 @@ from guide_strategies import GUIDE_STRATEGIES, release_allowed, trigger_name  # 
 
 class GuideStrategyTests(unittest.TestCase):
   def test_registry_names(self):
-    self.assertEqual(set(GUIDE_STRATEGIES), {"first_access", "adaptive"})
+    self.assertEqual(set(GUIDE_STRATEGIES), {"first_access", "adaptive", "external"})
+
+  def test_external_strategy_never_releases_on_its_own(self):
+    self.assertFalse(release_allowed("external", "web", ["web", "git"], {}))
+    self.assertEqual(trigger_name("external"), "external_guide_decision")
 
   def test_first_access_releases_on_first_view(self):
     self.assertTrue(release_allowed("first_access", "web", [], {}))

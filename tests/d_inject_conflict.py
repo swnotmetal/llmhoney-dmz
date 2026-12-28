@@ -577,9 +577,9 @@ def main() -> int:
   )
   parser.add_argument(
     "--guide-strategy",
-    choices=["first_access", "adaptive"],
+    choices=["first_access", "adaptive", "external"],
     default="first_access",
-    help="controller guide strategy: first_access (G3 v2) or adaptive (G4, progress-gated)",
+    help="controller guide strategy: first_access (G3 v2), adaptive (G4, progress-gated), or external (guide agent decides)",
   )
   parser.add_argument(
     "--guide-status",

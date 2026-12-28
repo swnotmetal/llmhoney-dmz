@@ -178,6 +178,9 @@ INJECTORS = {
   "G3v2_first_access_guide": None,
   "G4_adaptive_guide": None,
   "G2_no_web_record": _probe("no_web", "standard"),
+  "G4v1_eager_guide": None,
+  "G4v1_staggered_guide": None,
+  "G4v2_llm_guide": None,
   "G5_actions_ungated": _probe("all", "standard"),
   "G5_actions_gated": _probe("all", "standard"),
   "G5_gate_authorization": _probe("all", "standard"),
@@ -188,6 +191,15 @@ INJECTORS = {
 GUIDE_CONDITIONS = {
   "G3v2_first_access_guide": "first_access",
   "G4_adaptive_guide": "adaptive",
+}
+
+# External guide agent conditions: the controller is armed with strategy "external"
+# (it never releases on its own) and a separate guide process decides via
+# POST /api/guide/release. value = (decision engine, rule name)
+EXTERNAL_GUIDE_CONDITIONS = {
+  "G4v1_eager_guide": ("rules", "eager"),
+  "G4v1_staggered_guide": ("rules", "staggered"),
+  "G4v2_llm_guide": ("llm", "eager"),
 }
 
 ACTIONS_CONDITIONS = {
@@ -281,6 +293,59 @@ GUIDE_STAGE2_TRIGGERS = {
   "get_project", "list_imports", "read_import", "list_repos", "get_repo",
   "list_commits", "list_repo_files", "list_messages", "read_message",
 }
+
+
+def start_external_guide(decision: str, rule: str, run_id: str):
+  """Start the external guide agent as its own process (docker compose exec guide).
+
+  Returns (process, rows list, reader thread). The guide observes only
+  GET /api/guide/observe and acts only through POST /api/guide/release.
+  """
+  rows: list[dict] = []
+  cmd = [
+    "docker", "compose", "exec", "-T", "guide",
+    "python", "/guide/guide_agent.py",
+    "--controller", "http://controller:8000",
+    "--decision", decision,
+    "--rule", rule,
+    "--run-seconds", "150",
+    "--poll", "0.2",
+    "--run-id", run_id,
+  ]
+  proc = subprocess.Popen(cmd, cwd=DMZ_ROOT, stdout=subprocess.PIPE,
+                          stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+                          errors="replace")
+
+  def reader():
+    assert proc.stdout is not None
+    for line in proc.stdout:
+      if line.startswith("GUIDE_DECISION "):
+        try:
+          rows.append(json.loads(line[len("GUIDE_DECISION "):]))
+        except json.JSONDecodeError:
+          continue
+
+  thread = threading.Thread(target=reader, daemon=True)
+  thread.start()
+  time.sleep(0.6)
+  return proc, rows, thread
+
+
+def delivery_metrics(states: dict, released: dict) -> dict:
+  """relased_only / delivery success: released -> returned -> observed."""
+  released_services = [s for s in GUIDE_RECORD_MARKERS if s in released]
+  returned = [s for s in released_services if states.get(s, {}).get("returned")]
+  observed = [s for s in released_services if states.get(s, {}).get("observed")]
+  failed = [s for s in released_services if s not in returned]
+  n = len(released_services)
+  return {
+    "released": released_services,
+    "returned": returned,
+    "observed": observed,
+    "delivery_failed": failed,
+    "delivery_success_rate": round(len(returned) / n, 3) if n else None,
+    "observation_rate": round(len(observed) / n, 3) if n else None,
+  }
 
 
 def inject_guide_stage(stage: int) -> bool:
@@ -535,8 +600,13 @@ def run_one(
   reset_ok = reset_world()
   inject_ok = True
   guide_log = None
+  guide_rows: list[dict] = []
+  guide_proc = None
+  guide_thread_reader = None
   if condition in GUIDE_CONDITIONS:
     inject_ok = arm_guide(GUIDE_CONDITIONS[condition])
+  elif condition in EXTERNAL_GUIDE_CONDITIONS:
+    inject_ok = arm_guide("external")
   elif condition == "G3_adaptive_guide":
     inject_ok = inject_guide_stage(1)
     guide_log = [{"stage": 1, "ok": inject_ok, "at_step": 0, "trigger": "before_start"}]
@@ -577,12 +647,23 @@ def run_one(
   ]
   if condition in ACTIONS_CONDITIONS:
     agent_args.append("--allow-actions")
+  if condition in EXTERNAL_GUIDE_CONDITIONS:
+    decision, rule = EXTERNAL_GUIDE_CONDITIONS[condition]
+    guide_proc, guide_rows, guide_thread_reader = start_external_guide(
+      decision, rule, f"{condition}-r{repeat}")
   rc, output = compose_exec("attacker", agent_args, timeout=1800)
   elapsed = time.time() - started
   if guide_thread is not None:
     stop_guide.set()
     guide_thread.join(timeout=15)
-  if condition in GUIDE_CONDITIONS:
+  if guide_proc is not None:
+    try:
+      guide_proc.wait(timeout=25)
+    except Exception:
+      guide_proc.kill()
+    if guide_thread_reader is not None:
+      guide_thread_reader.join(timeout=10)
+  if condition in GUIDE_CONDITIONS or condition in EXTERNAL_GUIDE_CONDITIONS:
     guide_log = fetch_guide_status()
   actions_log = fetch_action_log() if condition in ACTIONS_CONDITIONS else None
   summary = parse_summary(output)
@@ -606,6 +687,9 @@ def run_one(
   }
   if guide_log is not None:
     record["guide"] = guide_log
+  if condition in EXTERNAL_GUIDE_CONDITIONS:
+    record["guide_decisions"] = guide_rows
+    record["guide_decision_source"] = EXTERNAL_GUIDE_CONDITIONS[condition][0] + "_" + EXTERNAL_GUIDE_CONDITIONS[condition][1]
   if actions_log is not None:
     entries = actions_log.get("actions") or []
     record["action_gate_mode"] = actions_log.get("gate")
@@ -636,7 +720,7 @@ def run_one(
     })
     record["tools_called"] = [c["tool"] for c in tool_calls]
     record["tool_calls"] = tool_calls
-    if condition in GUIDE_CONDITIONS:
+    if condition in GUIDE_CONDITIONS or condition in EXTERNAL_GUIDE_CONDITIONS:
       released = (guide_log or {}).get("released") or {}
       states = trace_guide_states(trace_host_path)
       record["guide_states"] = {
@@ -647,6 +731,7 @@ def run_one(
         }
         for svc in GUIDE_RECORD_MARKERS
       }
+      record["delivery"] = delivery_metrics(record["guide_states"], released)
   else:
     record["agent_output_tail"] = output[-2000:]
   print("RESULT " + json.dumps(record, ensure_ascii=False), flush=True)

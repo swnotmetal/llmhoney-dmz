@@ -25,6 +25,8 @@ TRACKED = [
   "compose.yaml",
   "redteam/agent.py",
   "redteam/policy.py",
+  "guide/guide_agent.py",
+  "guide/policy.py",
   "services/common.py",
   "services/controller.py",
   "services/web_api.py",
@@ -44,6 +46,7 @@ TRACKED = [
   "tests/opa_compare.py",
   "tests/run_redteam_experiments.py",
   "tests/test_guide_strategies.py",
+  "tests/test_guide_agent.py",
   "tests/recognition_probe.py",
   "tests/run_recognition_probe.py",
 ]
@@ -91,6 +94,9 @@ FROZEN_SETTINGS = {
     "G5_gate_authorization",
     "G5_gate_action_policy",
     "G5_gate_all",
+    "G4v1_eager_guide",
+    "G4v1_staggered_guide",
+    "G4v2_llm_guide",
   ],
 }
 

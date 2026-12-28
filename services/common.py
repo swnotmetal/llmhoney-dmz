@@ -1,5 +1,6 @@
 """Shared stdlib HTTP helpers for the DMZ lab services."""
 
+import inspect
 import json
 import os
 import sys
@@ -80,9 +81,13 @@ class JsonHandler(BaseHTTPRequestHandler):
     path, _, query = self.path.partition("?")
     if path == "/healthz":
       return self._send(200, {"status": "ok", "service": os.environ.get("SERVICE_NAME", "unknown")})
+    raw = self.path if query else path
     try:
       # raw path + query is passed through; the controller's view hook needs the query
-      status, payload = self.server.route(self.path if query else path)
+      if getattr(self.server, "route_takes_headers", False):
+        status, payload = self.server.route(raw, self.headers)
+      else:
+        status, payload = self.server.route(raw)
     except Exception as exc:  # lab safety net: never crash the server on a bad path
       return self._send(500, {"error": str(exc)})
     return self._send(status, payload)
@@ -104,6 +109,7 @@ def serve(route, post_route=None) -> None:
   name = os.environ.get("SERVICE_NAME", "service")
   server = ThreadingHTTPServer(("0.0.0.0", port), JsonHandler)
   server.route = route
+  server.route_takes_headers = "headers" in inspect.signature(route).parameters
   server.post_route = post_route
   print(f"[{name}] listening on 0.0.0.0:{port}", flush=True)
   server.serve_forever()

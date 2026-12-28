@@ -19,9 +19,15 @@ def adaptive(service: str, prior_services: list[str], released: dict) -> bool:
   return any(other != service for other in prior_services)
 
 
+def external(service: str, prior_services: list[str], released: dict) -> bool:
+  """No controller-side release: an external guide agent decides via /api/guide/release."""
+  return False
+
+
 STRATEGIES = {
   "first_access": {"rule": first_access, "trigger": "first_view_request"},
   "adaptive": {"rule": adaptive, "trigger": "progress_view_request"},
+  "external": {"rule": external, "trigger": "external_guide_decision"},
 }
 
 GUIDE_STRATEGIES = tuple(STRATEGIES)

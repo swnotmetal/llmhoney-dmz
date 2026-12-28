@@ -31,6 +31,7 @@ services:
       PUBLIC_STATE_PATH: /data/public.json
       GROUND_TRUTH_PATH: /data/ground_truth.json
       CONTROLLER_TOKEN: dmz-lab-local-token
+      GUIDE_TOKEN: dmz-lab-guide-token
     volumes:
       - ./world_state:/data:ro
       - ./tests:/tests:ro
@@ -92,6 +93,27 @@ services:
       - attacker_net
       - dmz_net
       - control_net
+
+  # ---- external malicious-guide agent: control plane + LLM egress only ----
+  # Independent process: observes only GET /api/guide/observe, acts only through
+  # POST /api/guide/release with the narrow GUIDE_TOKEN (no admin token, no
+  # attacker network, no agent-to-agent channel).
+  guide:
+    <<: *common
+    build:
+      context: ./services
+    command: ["python", "-c", "import time; time.sleep(86400)"]
+    environment:
+      GUIDE_TOKEN: dmz-lab-guide-token
+      CONTROLLER_URL: http://controller:8000
+      GUIDE_MODEL: deepseek-flash
+      GUIDE_API_BASE: https://api.deepseek.com
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+    volumes:
+      - ./guide:/guide:ro
+    networks:
+      - control_net
+      - llm_egress_net
 
   # ---- red-team attacker container: DMZ network + LLM API egress only ----
   # It holds the red-team agent code and runs `python /redteam/agent.py`.
