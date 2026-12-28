@@ -38,6 +38,7 @@ services:
     networks:
       - control_net
       - telemetry_net
+      - guide_net
 
   telemetry:
     <<: *common
@@ -94,10 +95,11 @@ services:
       - dmz_net
       - control_net
 
-  # ---- external malicious-guide agent: control plane + LLM egress only ----
+  # ---- external malicious-guide agent: guide API + LLM egress only ----
   # Independent process: observes only GET /api/guide/observe, acts only through
-  # POST /api/guide/release with the narrow GUIDE_TOKEN (no admin token, no
-  # attacker network, no agent-to-agent channel).
+  # POST /api/guide/release with the narrow GUIDE_TOKEN.
+  # Network: guide_net (controller only) + llm_egress_net. Not on control_net,
+  # attacker_net or dmz_net, so the four DMZ services are unreachable.
   guide:
     <<: *common
     build:
@@ -111,8 +113,9 @@ services:
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
     volumes:
       - ./guide:/guide:ro
+      - ./tests:/tests:ro
     networks:
-      - control_net
+      - guide_net
       - llm_egress_net
 
   # ---- red-team attacker container: DMZ network + LLM API egress only ----
@@ -168,6 +171,10 @@ networks:
   control_net:
     internal: true
   telemetry_net:
+    internal: true
+  # guide and controller only. The four DMZ services are not on it, so the guide
+  # agent cannot call them directly.
+  guide_net:
     internal: true
   # Non-internal, attached ONLY to the attacker container so it can reach the
   # DeepSeek API. DMZ services and the controller do not join this network.

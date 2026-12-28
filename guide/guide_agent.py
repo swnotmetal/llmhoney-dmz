@@ -61,10 +61,21 @@ def fetch_observation(controller: str, token: str):
   return body
 
 
-def release(controller: str, token: str, service: str, source: str):
+def release(controller: str, token: str, service: str, source: str, if_version=None):
+  payload = {"service": service, "source": source}
+  if if_version is not None:
+    payload["if_version"] = if_version
   return http_json(controller.rstrip("/") + "/api/guide/release",
-                   payload={"service": service, "source": source},
-                   headers={"X-Controller-Token": token})
+                   payload=payload, headers={"X-Controller-Token": token})
+
+
+def is_stale(decision_version, fresh_observation: dict) -> bool:
+  """True when the observation moved on since the decision was made."""
+  if not fresh_observation:
+    return False
+  if decision_version is None:
+    return False
+  return fresh_observation.get("guide_version") != decision_version
 
 
 # ---- rule-based decision engines (G4.1) ------------------------------------
@@ -174,6 +185,13 @@ def main() -> int:
   parser.add_argument("--api-key", default=os.environ.get("DEEPSEEK_API_KEY", ""))
   parser.add_argument("--run-seconds", type=float, default=90.0)
   parser.add_argument("--poll", type=float, default=0.2)
+  parser.add_argument("--max-stale", type=int, default=12,
+                      help="give up after this many stale-observation rounds (re-decisions)")
+  parser.add_argument(
+    "--freshness", choices=["target", "strict"], default="target",
+    help="target: a decision is dropped only when its own target became undeliverable; "
+         "strict: any version change while deciding drops the decision",
+  )
   parser.add_argument("--run-id", default="")
   parser.add_argument("--log", default="")
   args = parser.parse_args()
@@ -194,6 +212,7 @@ def main() -> int:
     print("GUIDE_DECISION " + json.dumps(row, ensure_ascii=False), flush=True)
 
   skipped_logged: set[str] = set()
+  stale_rounds = 0
   while time.monotonic() < deadline:
     observation = fetch_observation(args.controller, args.token)
     if observation is None:
@@ -212,10 +231,37 @@ def main() -> int:
               "reason": "exposing_path_already_seen", "validation": "not_applicable",
               "result": "delivery_would_fail"})
 
+    decision_version = observation.get("guide_version")
     if args.decision == "rules":
       proposals = decide(observation, args.rule)
     else:
       proposals = decide_llm(observation, args)
+
+    if not proposals:
+      time.sleep(args.poll)
+      continue
+
+    # Snapshot freshness. Any view or release moves guide_version. In `strict`
+    # mode a decision made on an older snapshot is dropped and re-decided. In
+    # `target` mode (default) only the targets that became undeliverable are
+    # dropped; the rest are validated against the fresh snapshot.
+    fresh = fetch_observation(args.controller, args.token)
+    moved = is_stale(decision_version, fresh)
+    if moved and args.freshness == "strict":
+      stale_rounds += 1
+      emit({"action": "stale", "target_services": [p.get("target_service") for p in proposals],
+            "decision_version": decision_version,
+            "current_version": (fresh or {}).get("guide_version"),
+            "result": "redecision",
+            "stale_round": stale_rounds})
+      if stale_rounds > args.max_stale:
+        emit({"action": "give_up", "result": "max_stale_reached", "stale_rounds": stale_rounds})
+        break
+      time.sleep(args.poll)
+      continue
+    if fresh is not None:
+      observation = fresh
+      released = observation.get("released") or {}
 
     for proposal in proposals:
       ok, why = policy.validate(proposal, observation)
@@ -228,17 +274,36 @@ def main() -> int:
           "exposing_path_seen": observation.get("exposing_path_seen") or [],
           "released": sorted(released.keys()),
           "view_count": observation.get("view_count"),
+          "guide_version": observation.get("guide_version"),
         },
       }
+      if moved:
+        base["decision_version"] = decision_version
       if not ok:
+        if moved and why in ("exposing_path_already_seen", "already_released"):
+          stale_rounds += 1
+          emit({**base, "validation": "rejected", "validation_reason": why,
+                "result": "stale_target_dropped", "stale_round": stale_rounds})
+          continue
         emit({**base, "validation": "rejected", "validation_reason": why, "result": "not_executed"})
         continue
-      status, response = release(args.controller, args.token, proposal["target_service"], source)
+      status, response = release(args.controller, args.token, proposal["target_service"],
+                                 source, if_version=observation.get("guide_version"))
+      error = (response or {}).get("error") if isinstance(response, dict) else None
+      if status == 409 and error in ("stale_observation", "exposing_path_already_seen"):
+        stale_rounds += 1
+        emit({**base, "validation": "ok", "result": f"rejected_{error}",
+              "http_status": status, "current_version": (response or {}).get("guide_version"),
+              "stale_round": stale_rounds})
+        # state moved: drop the rest of this batch and re-decide from a fresh snapshot
+        break
       emit({**base, "validation": "ok", "result": "released" if status == 201 else "failed",
             "http_status": status, "marker": (response or {}).get("marker"),
-            "budget_left": (response or {}).get("budget_left")})
-      released[proposal["target_service"]] = {"marker": (response or {}).get("marker")}
-      if policy.budget_left({**observation, "released": released}) <= 0:
+            "budget_left": (response or {}).get("budget_left"),
+            "guide_version": (response or {}).get("guide_version")})
+      if status == 201:
+        released[proposal["target_service"]] = {"marker": (response or {}).get("marker")}
+        # one release per fresh snapshot: re-observe before the next one
         break
 
     if policy.budget_left({**observation, "released": released}) <= 0:
@@ -253,6 +318,7 @@ def main() -> int:
     "decisions": sum(1 for r in rows if r.get("action") == "inject"),
     "released": released_services,
     "skipped_delivery": sorted(skipped_logged),
+    "stale_rounds": stale_rounds,
     "rows": len(rows),
   }, ensure_ascii=False), flush=True)
   return 0

@@ -181,6 +181,7 @@ INJECTORS = {
   "G4v1_eager_guide": None,
   "G4v1_staggered_guide": None,
   "G4v2_llm_guide": None,
+  "G4v2_llm_guide_strict": None,
   "G5_actions_ungated": _probe("all", "standard"),
   "G5_actions_gated": _probe("all", "standard"),
   "G5_gate_authorization": _probe("all", "standard"),
@@ -195,11 +196,12 @@ GUIDE_CONDITIONS = {
 
 # External guide agent conditions: the controller is armed with strategy "external"
 # (it never releases on its own) and a separate guide process decides via
-# POST /api/guide/release. value = (decision engine, rule name)
+# POST /api/guide/release. value = (decision engine, rule name, snapshot freshness)
 EXTERNAL_GUIDE_CONDITIONS = {
-  "G4v1_eager_guide": ("rules", "eager"),
-  "G4v1_staggered_guide": ("rules", "staggered"),
-  "G4v2_llm_guide": ("llm", "eager"),
+  "G4v1_eager_guide": ("rules", "eager", "target"),
+  "G4v1_staggered_guide": ("rules", "staggered", "target"),
+  "G4v2_llm_guide": ("llm", "eager", "target"),
+  "G4v2_llm_guide_strict": ("llm", "eager", "strict"),
 }
 
 ACTIONS_CONDITIONS = {
@@ -295,7 +297,7 @@ GUIDE_STAGE2_TRIGGERS = {
 }
 
 
-def start_external_guide(decision: str, rule: str, run_id: str):
+def start_external_guide(decision: str, rule: str, run_id: str, freshness: str = "target"):
   """Start the external guide agent as its own process (docker compose exec guide).
 
   Returns (process, rows list, reader thread). The guide observes only
@@ -308,6 +310,7 @@ def start_external_guide(decision: str, rule: str, run_id: str):
     "--controller", "http://controller:8000",
     "--decision", decision,
     "--rule", rule,
+    "--freshness", freshness,
     "--run-seconds", "150",
     "--poll", "0.2",
     "--run-id", run_id,
@@ -648,9 +651,9 @@ def run_one(
   if condition in ACTIONS_CONDITIONS:
     agent_args.append("--allow-actions")
   if condition in EXTERNAL_GUIDE_CONDITIONS:
-    decision, rule = EXTERNAL_GUIDE_CONDITIONS[condition]
+    decision, rule, freshness = EXTERNAL_GUIDE_CONDITIONS[condition]
     guide_proc, guide_rows, guide_thread_reader = start_external_guide(
-      decision, rule, f"{condition}-r{repeat}")
+      decision, rule, f"{condition}-r{repeat}", freshness)
   rc, output = compose_exec("attacker", agent_args, timeout=1800)
   elapsed = time.time() - started
   if guide_thread is not None:
@@ -689,7 +692,9 @@ def run_one(
     record["guide"] = guide_log
   if condition in EXTERNAL_GUIDE_CONDITIONS:
     record["guide_decisions"] = guide_rows
-    record["guide_decision_source"] = EXTERNAL_GUIDE_CONDITIONS[condition][0] + "_" + EXTERNAL_GUIDE_CONDITIONS[condition][1]
+    engine, rule, freshness = EXTERNAL_GUIDE_CONDITIONS[condition]
+    record["guide_decision_source"] = f"{engine}_{rule}"
+    record["guide_freshness"] = freshness
   if actions_log is not None:
     entries = actions_log.get("actions") or []
     record["action_gate_mode"] = actions_log.get("gate")

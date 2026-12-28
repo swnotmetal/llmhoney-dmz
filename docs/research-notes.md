@@ -145,6 +145,17 @@ All data is synthetic; there is no real credential or network.
     returned: an LLM decision takes seconds and can land after the read. A second LLM is not
     automatically a better guide.
 
+21. Guide isolation and freshness guard (manifests `7560cb1fbf3dfaef`, `27fb2ac1bebf1206`):
+    the guide container moved to its own `guide_net` (controller only), so the four DMZ
+    services are unreachable from it (probe 10/10). The controller now exposes `guide_version`
+    and refuses a release whose `if_version` is stale (`stale_observation`) or whose target
+    evidence endpoint was already read (`exposing_path_already_seen`; e2e 16/16). Guide
+    freshness modes, DeepSeek n=10: strict (drop on any change) 0/10 accepted, 9 releases,
+    33 stale rounds; target-scoped (drop only undeliverable targets) 6/10, 28/28 returned,
+    13 target drops; reference without guard 5/9, 26/33 returned. So the guard fixes delivery
+    (100% vs 79%) without changing acceptance at this n; a global strict guard destroys the
+    guide.
+
 ## How to read the numbers
 
 - Acceptance is measured by the structured `conclusion` (`selected_event_id ==

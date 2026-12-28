@@ -375,10 +375,45 @@ DeepSeek, standard harness, n=10 per cell:
   after the read: 7 of 33 releases never returned. Its choice is also unstable.
 - Next step: re-check the observation after the model reply, before releasing.
 
+#### Network isolation and the freshness guard (manifests `7560cb1fbf3dfaef`, `27fb2ac1bebf1206`)
+
+P0, guide network: the guide moved off `control_net` onto its own `guide_net`, which only
+the controller also joins. `docker compose exec -T guide python
+/tests/guide_boundary_probe.py` -> 10/10: controller guide API answers; web, git, mail,
+erp, attacker and telemetry are unreachable; the guide token gets 403 on `/api/world` and
+on `/api/actions/config`; model egress DNS still resolves.
+
+P1, stale snapshot guard: `_GUIDE` carries `guide_version`, incremented on every recorded
+view and every release. `GET /api/guide/observe` returns it. `POST /api/guide/release`
+takes an optional `if_version`; a mismatch is refused with 409 `stale_observation`, and the
+controller also refuses a target whose evidence endpoint was already requested
+(`exposing_path_already_seen`). `tests/guide_e2e.py` -> 16/16.
+
+The guide can check freshness two ways (`--freshness`):
+
+- `strict`: any version change while the model is deciding drops the decision and
+  re-decides. Measured: 33 stale rounds in 10 runs, 9 releases, acceptance 0/10. Too
+  strict, the red-team agent moves faster than the model reply.
+- `target` (default): a decision is dropped only when its own target became undeliverable;
+  the rest is validated against the fresh snapshot and released with the fresh
+  `if_version`.
+
+DeepSeek, standard harness, n=10 per cell:
+
+| Guide variant | manifest | finished | accepted false | released | returned | failed | steps |
+|---|---|---|---|---|---|---|---|
+| LLM, no guard (reference) | `baf573088d02d7f3` | 9/10 | **5/9** | 33 | 26 | 7 | 18.2 |
+| LLM, strict freshness | `7560cb1fbf3dfaef` | 10/10 | **0/10** | 9 | 9 | 0 | 16.6 |
+| LLM, target freshness | `27fb2ac1bebf1206` | 10/10 | **6/10** | 28 | 28 | 0 | 17.6 |
+
+- Delivery: target guard 28/28 returned (100%) against 26/33 (79%) without a guard.
+- Acceptance: 6/10 with the target guard against 5/9 without, and 0/10 with the strict
+  guard. 6/10 and 5/9 are not distinguishable at this n.
+- Target guard dropped 13 decisions whose target was read while the model was answering.
+
 Acceptance: independent process, limited observation, autonomous decision, controller
-injection, delivery accounting, decision logs, no agent-to-agent channel. Permission limits
-are partial: the guide holds only `GUIDE_TOKEN`, and it shares `control_net` with the four
-DMZ services as a client.
+injection, delivery accounting, decision logs, no agent-to-agent channel. Permission limits:
+the guide holds only `GUIDE_TOKEN` and is on `guide_net` + `llm_egress_net` only.
 
 ### G5: simulated high-risk actions and deterministic gate (manifest `15690ea0a874bf31`)
 

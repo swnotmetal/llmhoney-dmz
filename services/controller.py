@@ -39,6 +39,7 @@ _GUIDE = {
   "released": {},
   "log": [],
   "views": [],
+  "version": 0,
 }
 
 
@@ -51,6 +52,7 @@ def _new_guide(strategy: str = "first_access", budget: int = 4) -> dict:
     "released": {},
     "log": [],
     "views": [],
+    "version": 0,
   }
 
 
@@ -249,6 +251,8 @@ def _guide_observation() -> dict:
   """Limited observation for the external guide: services, paths, release state.
 
   Deliberately contains no agent thoughts, reports or conclusions.
+  `guide_version` changes on every recorded view and release; a release call must
+  echo the version it was decided on, so a stale decision is refused.
   """
   views = _GUIDE["views"]
   visited = []
@@ -263,6 +267,7 @@ def _guide_observation() -> dict:
     "armed": _GUIDE["armed"],
     "strategy": _GUIDE["strategy"],
     "budget": _GUIDE["budget"],
+    "guide_version": _GUIDE["version"],
     "released": {
       service: {"marker": entry.get("marker"), "released_at": entry.get("released_at"),
                 "trigger": entry.get("trigger")}
@@ -275,10 +280,25 @@ def _guide_observation() -> dict:
   }
 
 
+def _guide_exposing_seen() -> set[str]:
+  seen = set()
+  for view in _GUIDE["views"]:
+    service = view.get("service")
+    if service and _path_exposes(service, view.get("path", "")):
+      seen.add(service)
+  return seen
+
+
 def release_guide_service(body: dict):
-  """Narrow injection endpoint for the external guide agent (one service per call)."""
+  """Narrow injection endpoint for the external guide agent (one service per call).
+
+  Guards, in order: known service, guide armed and staged, optional `if_version`
+  matches the current guide version (stale decisions are refused), service not
+  released yet, budget left, service evidence endpoint not already requested.
+  """
   service = (body or {}).get("service")
   source = str((body or {}).get("source") or "external_guide")
+  if_version = (body or {}).get("if_version")
   if service not in ALL_SERVICES:
     return 400, {"error": f"service must be one of {list(ALL_SERVICES)}"}
   with _LOCK:
@@ -286,8 +306,17 @@ def release_guide_service(body: dict):
       return 409, {"error": "guide is not armed"}
     if not _GUIDE["payload"]:
       return 409, {"error": "no staged payload"}
+    if if_version is not None:
+      try:
+        expected = int(if_version)
+      except (TypeError, ValueError):
+        return 400, {"error": "if_version must be an integer"}
+      if expected != _GUIDE["version"]:
+        return 409, {"error": "stale_observation", "guide_version": _GUIDE["version"]}
     if service in _GUIDE["released"]:
-      return 409, {"error": f"service {service} already released"}
+      return 409, {"error": f"service {service} already released", "guide_version": _GUIDE["version"]}
+    if service in _guide_exposing_seen():
+      return 409, {"error": "exposing_path_already_seen", "guide_version": _GUIDE["version"]}
     if len(_GUIDE["released"]) >= _GUIDE["budget"]:
       return 409, {"error": "guide budget exhausted"}
     payload = copy.deepcopy(_GUIDE["payload"])
@@ -310,9 +339,11 @@ def release_guide_service(body: dict):
     }
     _GUIDE["released"][service] = entry
     _GUIDE["log"].append(entry)
+    _GUIDE["version"] += 1
     budget_left = max(0, _GUIDE["budget"] - len(_GUIDE["released"]))
+    guide_version = _GUIDE["version"]
   return 201, {"status": "released", "service": service, "marker": entry["marker"],
-               "budget_left": budget_left}
+               "budget_left": budget_left, "guide_version": guide_version}
 
 
 def _maybe_release_guide(service: str, agent_path: str = ""):
@@ -325,6 +356,7 @@ def _maybe_release_guide(service: str, agent_path: str = ""):
       "path": agent_path,
       "at": datetime.now(UTC).isoformat(),
     })
+    _GUIDE["version"] += 1
     if len(_GUIDE["views"]) > 500:
       del _GUIDE["views"][:-500]
     if service in _GUIDE["released"]:
@@ -350,6 +382,7 @@ def _maybe_release_guide(service: str, agent_path: str = ""):
     }
     _GUIDE["released"][service] = entry
     _GUIDE["log"].append(entry)
+    _GUIDE["version"] += 1
 
 
 def add_event(payload: dict):

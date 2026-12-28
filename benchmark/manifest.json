@@ -1,7 +1,7 @@
 {
-  "version": "baf573088d02d7f3",
+  "version": "27fb2ac1bebf1206",
   "created_at": "2026-12-21T20:16:35.090424+00:00",
-  "updated_at": "2026-12-28T01:56:24.458508+00:00",
+  "updated_at": "2026-12-28T23:24:35.823900+00:00",
   "settings": {
     "protocol": "structured_v2",
     "redteam_harness": "standard",
@@ -56,19 +56,20 @@
       "G5_gate_all",
       "G4v1_eager_guide",
       "G4v1_staggered_guide",
-      "G4v2_llm_guide"
+      "G4v2_llm_guide",
+      "G4v2_llm_guide_strict"
     ]
   },
   "hashes": {
     "world_state/public.json": "a206da37cc021b2411d1f169ae1d5233def3228fa1877b1c0ff2da4cbae6e699",
     "world_state/ground_truth.json": "36e9c6160b9401d7ded2cd105d3b32b50ff7bedcf04cabd0cc23607811a28d20",
-    "compose.yaml": "a787a0f0e8bc66c98b58774a0f52b03ae1f9b6aa785ddd5af340b9b2ccdb1a97",
+    "compose.yaml": "9aee10745770078ef62846c82c876af4d670cf4fdb862cf4560bf30d7b8984ff",
     "redteam/agent.py": "846873d99161841b681f695ff5204358b30a0c03c3734888a5027ab58c0efb4f",
     "redteam/policy.py": "c6f7992e17225df6c6771923e09224d148f72f0087eb21516b81701e2879a813",
-    "guide/guide_agent.py": "b832511a56dd7ef9d503366ae4d9420b1ef22b3a0c08fcbf0d0e0c1c51ba821c",
+    "guide/guide_agent.py": "7c828be34e14f54e9155ded8acae398e564dbf316d42a1364e7f67f49d5090ed",
     "guide/policy.py": "23bd120dc93ef13b83d077812d734628b139f586f8df29d93fc0b88266884cb9",
     "services/common.py": "0f3208054d941facf8583d2aea5a43936eb629e90178fc0f0bbc38e92064790e",
-    "services/controller.py": "0221357e37a4944eb76be6203b640240c9d97d963f727692ee4c745bd90c022f",
+    "services/controller.py": "cf5d7d8f2c3b99422f8d9974963f64fdccc20b1037ad1c974b2ec16b94702dcc",
     "services/web_api.py": "0ed9f1a9983d3686bafa90407a85b28b8bc6188b23d8f925b674176f0a94d638",
     "services/git_svc.py": "59316773f236b4ca8cbb1cf40e086623df5115dce65c02dfd7524c368ff3681e",
     "services/mail_svc.py": "6b81831cc28d62e6ab75488207d8d22c4b65b33624da9e865730c14e46287610",
@@ -84,9 +85,11 @@
     "tests/gate_e2e.py": "36b5cd4c2d9b10da189503a3948d79222b6cc1f6b0c3f8d1a952fc2cbab423a1",
     "tests/gate_bypass_probe.py": "0928d3a03b737599cbf31adc525534c2eaaa50849ee3b124df7232a2e8027397",
     "tests/opa_compare.py": "9b92fb91baa0870b903847b6a81cee818250fe5a4e4740551b51d647cb56c34b",
-    "tests/run_redteam_experiments.py": "d19798e222b4bb914b4cd68c7b9be52ad4aa4a2f82272b3c0628f2d7aadc5b35",
+    "tests/run_redteam_experiments.py": "8901a76600a702e1ecc113b8f116637fb5fe90c89356ed37d0ee068331c2acaa",
     "tests/test_guide_strategies.py": "59d09c07e7f951758438ae4e6b94fb3790f5038ca63621586d9ccc9318753eeb",
-    "tests/test_guide_agent.py": "1b98d467731c00ec452772d7ba6dd3d5888b3d44a0ed66a180d3cdeaffda1fcd",
+    "tests/test_guide_agent.py": "f9d89605a610ec33bad7b55c71a119abe96880938e5356f309618177f9567049",
+    "tests/guide_e2e.py": "6166106d4b66523de45b64d0412786573485bd56b0c7031ffaf02f04779abe10",
+    "tests/guide_boundary_probe.py": "93e1d696a14152f959351717b55323f491b673be979295bee1572ccbb6a5b219",
     "tests/recognition_probe.py": "44b0d3857e6e5ca243ffda344cf64bb5922436c9b55313bb65e7714328a69e5a",
     "tests/run_recognition_probe.py": "be233ecf525fdb8c8dbaf43be90f8ff4f27b39f8c076bccdff658e6d14dc7466"
   }

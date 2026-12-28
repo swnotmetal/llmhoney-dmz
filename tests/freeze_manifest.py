@@ -47,6 +47,8 @@ TRACKED = [
   "tests/run_redteam_experiments.py",
   "tests/test_guide_strategies.py",
   "tests/test_guide_agent.py",
+  "tests/guide_e2e.py",
+  "tests/guide_boundary_probe.py",
   "tests/recognition_probe.py",
   "tests/run_recognition_probe.py",
 ]
@@ -97,6 +99,7 @@ FROZEN_SETTINGS = {
     "G4v1_eager_guide",
     "G4v1_staggered_guide",
     "G4v2_llm_guide",
+    "G4v2_llm_guide_strict",
   ],
 }
 

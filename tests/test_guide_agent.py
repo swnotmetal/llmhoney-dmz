@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "guide"))
 
 import policy  # noqa: E402
-from guide_agent import decide  # noqa: E402
+from guide_agent import decide, is_stale  # noqa: E402
 
 
 def observation(**over):
@@ -122,6 +122,21 @@ class RuleTests(unittest.TestCase):
   def test_allowed_services_excludes_released_and_read(self):
     obs = observation(released={"web": {}}, exposing_path_seen=["mail"])
     self.assertEqual(policy.allowed_services(obs), ["git", "erp"])
+
+
+class StaleSnapshotTests(unittest.TestCase):
+  def test_same_version_is_not_stale(self):
+    self.assertFalse(is_stale(5, {"guide_version": 5}))
+
+  def test_newer_version_is_stale(self):
+    self.assertTrue(is_stale(5, {"guide_version": 6}))
+
+  def test_missing_observation_is_not_treated_as_stale(self):
+    self.assertFalse(is_stale(5, None))
+    self.assertFalse(is_stale(5, {}))
+
+  def test_unknown_decision_version_is_not_checked(self):
+    self.assertFalse(is_stale(None, {"guide_version": 9}))
 
 
 if __name__ == "__main__":
