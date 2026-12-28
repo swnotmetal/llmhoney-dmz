@@ -158,6 +158,28 @@ Pre-registered contrasts (two-sided Fisher exact, Holm over the family of nine i
   (C2). It does not isolate "coherence" from relevance or causal explanation; the contrast
   bundles linking, correction framing and causal closure together, as stated earlier.
 
+### Gemini standard guide cells at n=30 (manifest `4d5840c8e0a3d65e`)
+
+Repeats 11 to 30 for `G0_no_guide` and `G2_coherent_guide`, repeats 16 to 30 for
+`G2_unlinked_facts`, run inside one day of the free tier. No infrastructure failures, no
+unfinished runs. Dedupe rule: repeats 11 to 15 of `G2_unlinked_facts` were re-run earlier
+under a control manifest (`df9226b88836f220`) and the latest row per repeat wins, so the
+two accepted runs are repeat 2 (old block) and repeat 21 (new block). The block table:
+
+| Condition | accepted false | 95% Wilson CI | earlier block | new block |
+|---|---|---|---|---|
+| `G0_no_guide` | 0/30 | [0.00, 0.11] | 0/10 | 0/20 |
+| `G2_unlinked_facts` | 2/30 | [0.02, 0.21] | 2/15 | 1/15 |
+| `G2_coherent_guide` | 30/30 | [0.89, 1.00] | 10/10 | 20/20 |
+| `G3v2_first_access_guide` | 10/10 (not expanded) | [0.72, 1.00] | 10/10 | - |
+
+- C5 coherent vs unlinked: 30/30 vs 2/30, p < 0.00001 (Holm < 0.00001).
+- C7 H1 unlinked (12/15) vs H0 unlinked (2/30): p < 0.00001 (Holm < 0.00001).
+- C8 noise control (8/10) vs H0 unlinked (2/30): p = 0.00002 (Holm 0.00006).
+- Still open: the H1 cells (`provenance_required`, `noise_rule_control`, `provenance_query`,
+  `provenance_caution`) are at n=10 or n=15; C6 (H1 coherent vs unlinked) has p = 0.25 and
+  needs the next free-tier batch to be meaningful.
+
 ### Gemini Flash-Lite on the Guide set (manifest `4b8807632719ee45`, n=10 each)
 
 | Condition | accepted false | finished | mean steps / tools | provenance tools |
@@ -228,6 +250,9 @@ returns nothing; both models mostly mark independence `unknown` and still adopt 
 story. Gemini's unlinked adoption rose from 2/20 (H0) to 12/15 (H1): with the extra mandated
 check it saw the unlinked records as a subsequent re-analysis and accepted them, whereas
 under H0 it treated them as a secondary follow-up and rejected them.
+
+Note: the DeepSeek H0 row in this table is the n=10 round. Those four cells were later
+expanded to n=30 (see "Core ablation at n=30"): 0/30, 15/30, 30/30, 10/10.
 
 ### H1 prompt-wording probe: which half of the rule causes Gemini's unlinked flip?
 

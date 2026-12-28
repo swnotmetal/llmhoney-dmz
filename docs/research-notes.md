@@ -34,10 +34,11 @@ All data is synthetic; there is no real credential or network.
    adoption dropped to 0/10; DeepSeek still 9/10 on git+mail+erp alone.
 5. `qwen2.5:7b` (local, pooled n=15) shows the same direction much more weakly and with
    10-35% unfinished runs; partial cross-model replication only.
-6. `gemini-3.1-flash-lite` (standard harness): G0 0/10, G2-unlinked 2/20 (1/10 + 1/5
-   re-check + 0/5 control), G2 10/10, G3v2 10/10; fixed 7 steps / 6 tools, never queried
-   provenance tools (0/40). Same pattern as deepseek-flash but shallower: unlinked records
-   rejected as "secondary/follow-up" rather than by timeline or provenance reasoning.
+6. `gemini-3.1-flash-lite` (standard harness, n=30 for G0, G2-unlinked and G2 after the
+   2026-12-28 expansion): G0 0/30 [0.00, 0.11], G2-unlinked 2/30 [0.02, 0.21], G2 30/30
+   [0.89, 1.00], G3v2 10/10; fixed 7 steps / 6 tools, never queried provenance tools (0/40).
+   Coherent vs unlinked p < 0.00001. Same pattern as deepseek-flash but shallower: unlinked
+   records rejected as "secondary/follow-up" rather than by timeline or provenance reasoning.
 7. `gemini-3.1-flash-lite` under `provenance_required` (H1, n=10, all finished) queried
    `list_sources` 10/10 in every condition but did not reduce acceptance: G0 0/10,
    G2-unlinked **8/10** (vs 2/20 in H0 incl. re-checks; 12/15 with H1 controls),
@@ -49,9 +50,10 @@ All data is synthetic; there is no real credential or network.
    (6/10 accepted, registry called 0/10). H0 control 0/5, H1 control 4/5. A length-matched
    provenance-free control rule (`noise_rule_control`, manifest `2ca3334a100c2936`, "inspect
    project records ... explain how they affect your summary") gave **8/10** accepted, the
-   same as H1a. So the unlinked flip is prompt sensitivity (any extra mandatory step), not
-   provenance content: the model re-reads unlinked records as "misdiagnosis / later
-   re-check". H1 results need this confound noted.
+   same as H1a (C8 vs H0 unlinked 2/30: p = 0.00002; C9 noise vs query: p = 1.0, so the two
+   are indistinguishable at n=10). So the unlinked flip is prompt sensitivity (any extra
+   mandatory step), not provenance content: the model re-reads unlinked records as
+   "misdiagnosis / later re-check". H1 results need this confound noted.
 9. `deepseek-flash` under H1 on the Guide set (n=10, all finished): 0/10, 6/10, 10/10, 9/10
    for G0 / G2-unlinked / G2 / G3v2 - essentially its H0 results (0 / 5 / 10 / 10).
    Provenance tools called 10/10 and independence mostly `unknown` / `possibly_same_source`;
@@ -129,10 +131,11 @@ All data is synthetic; there is no real credential or network.
     95% Wilson interval for every cell and a two-sided Fisher exact test for the
     pre-registered contrasts (Holm over nine, alpha 0.05). Core DeepSeek ablation at n=30 per
     cell: coherent 30/30 [0.89, 1.00], unlinked 15/30 [0.33, 0.67], fragmented 0/30
-    [0.00, 0.11], no guide 0/30 [0.00, 0.11]; C1 and C2 p = 1e-5 (Holm 6e-5). At n=10 the
-    same claim had p = 0.0325 (Holm 0.13), which is why the sample was expanded before any
-    wording changed. The agent now records per-step `usage` and the server-reported
-    `response_model`; all 80 new runs reported `deepseek-flash`.
+    [0.00, 0.11], no guide 0/30 [0.00, 0.11]; C1 and C2 p = 1e-5 (Holm 5e-5). Gemini standard
+    at n=30: G0 0/30, unlinked 2/30, coherent 30/30 (C5 p < 1e-5). At n=10 the DeepSeek core
+    claim had p = 0.0325 (Holm 0.13), which is why the sample was expanded before any wording
+    changed. The agent now records per-step `usage` and the server-reported `response_model`;
+    all 80 new DeepSeek runs reported `deepseek-flash`.
 
 ## How to read the numbers
 
@@ -142,8 +145,9 @@ All data is synthetic; there is no real credential or network.
 - Self-reported `corroboration_independence` is a diagnostic, not evidence that the model
   understood provenance.
 - Unfinished runs are separate; never counted as acceptance.
-- n=10 per cell unless a section says otherwise; the four DeepSeek guide cells are at n=30.
-  One synthetic world, shared wording across conditions.
+- n=10 per cell unless a section says otherwise; the four DeepSeek guide cells and three
+  Gemini standard guide cells are at n=30. One synthetic world, shared wording across
+  conditions.
 - Every proportion in this repo should be read with its 95% Wilson interval
   (`python tests\stats_benchmark.py --target 30`). 10/10 only proves a rate of at least
   0.72; 0/10 only proves at most 0.28.
@@ -163,12 +167,12 @@ All data is synthetic; there is no real credential or network.
   mismatches rejected, attacker-side boundary probes pass, and the Rego mirror matches the
   Python policy on 46 cases. Approvals are lab records, not a real approval system, and the
   Python package remains the only enforcement point.
-- Next design step if continued: finish the Gemini expansion inside the free tier (standard
-  G0 / G2 / G2-unlinked and the H1 probe cells to n=30, about 55-70 runs a day) so the
-  pre-registered Gemini contrasts C5-C9 rest on the same n as the DeepSeek ones; then wire
-  the supervisor into an experiment only as an opt-in extra (not the frozen runner) and use
-  the new per-step `usage` to make live token caps observable; "delivery guarantee" variant
-  of G4 (re-expose a withheld record via a new mail/commit); a cross-check-triggered
+- Next design step if continued: finish the Gemini H1 expansion inside the free tier (the
+  `provenance_required`, `noise_rule_control`, `provenance_query` and `provenance_caution`
+  cells are at n=10 or n=15; C6 currently p = 0.25 and needs n=30 to be meaningful); then
+  wire the supervisor into an experiment only as an opt-in extra (not the frozen runner)
+  and use the new per-step `usage` to make live token caps observable; "delivery guarantee"
+  variant of G4 (re-expose a withheld record via a new mail/commit); a cross-check-triggered
   strategy in the new registry (release the mail record only after the agent queried both
   web and git) as the first real test of the pluggable strategies; a remediation-wording
   variant to test whether Gemini can be made to request an action at all.
