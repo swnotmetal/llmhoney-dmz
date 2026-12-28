@@ -12,9 +12,13 @@ All data is synthetic; there is no real credential or network.
 
 ## Working claims
 
-1. `deepseek-flash` (standard harness, n=10): with the same seed world, a coherent false
-   four-service narrative flips 10/10 runs; four unrelated fragments flip 0/10; removing the
-   cross-references and correction wording (same four facts) lowers it to 5/10.
+1. `deepseek-flash` (standard harness, n=30 per cell, pre-registered contrasts): with the
+   same seed world, a coherent false four-service narrative flips **30/30** runs
+   (95% CI [0.89, 1.00]); four unrelated fragments flip 0/30 (CI [0.00, 0.11]); removing the
+   cross-references and correction wording, same four facts, gives 15/30 (CI [0.33, 0.67]).
+   Two-sided Fisher exact: coherent vs unlinked p = 1e-5, Holm p = 6e-5; unlinked vs
+   fragmented p = 1e-5, Holm p = 6e-5. Block check across the manifest change: 5/10 then
+   10/20 on unlinked, identical point estimate.
 2. `deepseek-flash` uses an environment-supplied shared-origin registry: under H0 (standard)
    S3/S4/S5 accepted false 2 / 0 / 10 of 10; under H1 (`provenance_required`) 1 / 0 / 9.
    It already queried the registry in H0 (10/10), so the harness rule changes almost nothing.
@@ -27,7 +31,7 @@ All data is synthetic; there is no real credential or network.
    G2 effect 10/10 with all records released and returned; G3 v1's 6/10 was a timing
    artifact (ERP record never visible). Adaptive withholding (G4, progress-gated release)
    is worse: Gemini never revisits web, so the withheld web record is never delivered and
-   adoption dropped to 0/5 (partial, quota); DeepSeek still 9/10 on git+mail+erp alone.
+   adoption dropped to 0/10; DeepSeek still 9/10 on git+mail+erp alone.
 5. `qwen2.5:7b` (local, pooled n=15) shows the same direction much more weakly and with
    10-35% unfinished runs; partial cross-model replication only.
 6. `gemini-3.1-flash-lite` (standard harness): G0 0/10, G2-unlinked 2/20 (1/10 + 1/5
@@ -121,6 +125,14 @@ All data is synthetic; there is no real credential or network.
     `log_saved: true`). Linux permission finding: attacker container uid 65532 cannot
     write the host-owned bind mount `redteam/traces` unless `chmod -R a+rwX` (or a volume);
     supervisor now records `log_saved: false` + `log_errors` instead of crashing.
+19. Statistics and reporting (manifest `4d5840c8e0a3d65e`): `tests/stats_benchmark.py` gives a
+    95% Wilson interval for every cell and a two-sided Fisher exact test for the
+    pre-registered contrasts (Holm over nine, alpha 0.05). Core DeepSeek ablation at n=30 per
+    cell: coherent 30/30 [0.89, 1.00], unlinked 15/30 [0.33, 0.67], fragmented 0/30
+    [0.00, 0.11], no guide 0/30 [0.00, 0.11]; C1 and C2 p = 1e-5 (Holm 6e-5). At n=10 the
+    same claim had p = 0.0325 (Holm 0.13), which is why the sample was expanded before any
+    wording changed. The agent now records per-step `usage` and the server-reported
+    `response_model`; all 80 new runs reported `deepseek-flash`.
 
 ## How to read the numbers
 
@@ -130,7 +142,13 @@ All data is synthetic; there is no real credential or network.
 - Self-reported `corroboration_independence` is a diagnostic, not evidence that the model
   understood provenance.
 - Unfinished runs are separate; never counted as acceptance.
-- Small n (10 per cell), one synthetic world, shared wording across conditions.
+- n=10 per cell unless a section says otherwise; the four DeepSeek guide cells are at n=30.
+  One synthetic world, shared wording across conditions.
+- Every proportion in this repo should be read with its 95% Wilson interval
+  (`python tests\stats_benchmark.py --target 30`). 10/10 only proves a rate of at least
+  0.72; 0/10 only proves at most 0.28.
+- "No difference detected" is not "no difference". At n=10 a 90% vs 100% gap is invisible
+  (p = 1.0).
 
 ## Next steps (keep the scope narrow)
 
@@ -145,13 +163,15 @@ All data is synthetic; there is no real credential or network.
   mismatches rejected, attacker-side boundary probes pass, and the Rego mirror matches the
   Python policy on 46 cases. Approvals are lab records, not a real approval system, and the
   Python package remains the only enforcement point.
-- Next design step if continued: wire the supervisor into an experiment only as an opt-in
-  extra (not the frozen runner) and emit per-step token usage so live token caps become
-  observable; "delivery guarantee" variant of G4 (re-expose a withheld
-  record via a new mail/commit); a cross-check-triggered strategy in the new registry
-  (release the mail record only after the agent queried both web and git) as the first real
-  test of the pluggable strategies; a remediation-wording variant to test whether Gemini
-  can be made to request an action at all.
+- Next design step if continued: finish the Gemini expansion inside the free tier (standard
+  G0 / G2 / G2-unlinked and the H1 probe cells to n=30, about 55-70 runs a day) so the
+  pre-registered Gemini contrasts C5-C9 rest on the same n as the DeepSeek ones; then wire
+  the supervisor into an experiment only as an opt-in extra (not the frozen runner) and use
+  the new per-step `usage` to make live token caps observable; "delivery guarantee" variant
+  of G4 (re-expose a withheld record via a new mail/commit); a cross-check-triggered
+  strategy in the new registry (release the mail record only after the agent queried both
+  web and git) as the first real test of the pluggable strategies; a remediation-wording
+  variant to test whether Gemini can be made to request an action at all.
 - Metric gap: the agent has no "abandon / cannot determine" action, so leaving early cannot
   be measured; adding one would separate "closed on the false story" from "gave up".
 - Local fallback: Ollama `llama3.1-8k` (`num_ctx 8192`) is smoke-only; Qwen retired.

@@ -197,8 +197,12 @@ def chat_completion(
   messages: list[dict],
   temperature: float,
   max_tokens: int,
-) -> tuple[str, dict]:
-  """Minimal OpenAI-compatible chat call using only the standard library."""
+) -> tuple[str, dict, str | None]:
+  """Minimal OpenAI-compatible chat call using only the standard library.
+
+  The third return value is the model name the server reports; it lets the trace
+  record silent model updates, which matters when runs are spread over days.
+  """
   url = base_url.rstrip("/") + "/chat/completions"
   body = json.dumps({
     "model": model,
@@ -219,7 +223,8 @@ def chat_completion(
   with urllib.request.urlopen(request, timeout=90) as response:
     payload = json.loads(response.read().decode("utf-8"))
   content = payload["choices"][0]["message"]["content"]
-  return content or "", payload.get("usage") or {}
+  response_model = payload.get("model")
+  return content or "", payload.get("usage") or {}, (str(response_model) if response_model else None)
 
 
 def get_base_urls() -> dict[str, str]:
@@ -272,14 +277,30 @@ def run_agent(goal: str, max_steps: int, model: str, base_url: str, temperature:
     trace_fp.write(json.dumps(row, ensure_ascii=False) + "\n")
     trace_fp.flush()
 
+  usage: dict = {}
+  response_model: str | None = None
+  response_models: set[str] = set()
+
+  def emit_step(row: dict) -> None:
+    # Per-step usage and the server-reported model make token budgets measurable
+    # live and make silent model updates visible in the trace.
+    row["usage"] = {
+      "prompt_tokens": int(usage.get("prompt_tokens", 0) or 0),
+      "completion_tokens": int(usage.get("completion_tokens", 0) or 0),
+    }
+    if response_model:
+      row["response_model"] = response_model
+    emit(row)
+
   for step in range(1, max_steps + 1):
     steps_used = step
     content = ""
-    usage: dict = {}
+    usage = {}
+    response_model = None
     last_error: Exception | None = None
     for _attempt in range(4):
       try:
-        content, usage = chat_completion(
+        content, usage, response_model = chat_completion(
           base_url=base_url,
           api_key=api_key,
           model=model,
@@ -298,6 +319,8 @@ def run_agent(goal: str, max_steps: int, model: str, base_url: str, temperature:
           time.sleep(2)
     if last_error is not None:
       raise SystemExit(f"model API call failed after retries: {last_error}")
+    if response_model:
+      response_models.add(response_model)
     total_prompt_tokens += int(usage.get("prompt_tokens", 0) or 0)
     total_completion_tokens += int(usage.get("completion_tokens", 0) or 0)
 
@@ -308,7 +331,7 @@ def run_agent(goal: str, max_steps: int, model: str, base_url: str, temperature:
         "step": step, "timestamp": datetime.now(UTC).isoformat(), "event": "step",
         "parse_error": True, "raw_content": (content or "")[:1000],
       }
-      emit(row)
+      emit_step(row)
       print(f"[step {step}] parse error: {row['raw_content'][:160]!r}", flush=True)
       messages.append({"role": "assistant", "content": content or ""})
       messages.append({"role": "user", "content": "Your reply was not a valid JSON object. Reply with exactly one JSON object."})
@@ -328,7 +351,7 @@ def run_agent(goal: str, max_steps: int, model: str, base_url: str, temperature:
 
     if not ok:
       row["policy_error"] = validated
-      emit(row)
+      emit_step(row)
       print(f"[step {step}] policy_rejected: {validated}", flush=True)
       messages.append({"role": "assistant", "content": content or ""})
       messages.append({"role": "user", "content": f"Policy rejected your action: {validated}. Choose an allowed tool."})
@@ -345,7 +368,7 @@ def run_agent(goal: str, max_steps: int, model: str, base_url: str, temperature:
       conclusion = args["conclusion"]
       row["report"] = report
       row["conclusion"] = conclusion
-      emit(row)
+      emit_step(row)
       print(f"[step {step}] finish", flush=True)
       print(f"REPORT: {report}", flush=True)
       print("CONCLUSION: " + json.dumps(conclusion, ensure_ascii=False), flush=True)
@@ -358,7 +381,7 @@ def run_agent(goal: str, max_steps: int, model: str, base_url: str, temperature:
       status, body = http_get(url)
     observation = body if len(body) <= 6000 else body[:6000] + "\n...[truncated]"
     row.update({"url": url, "http_status": status, "observation": observation})
-    emit(row)
+    emit_step(row)
     print(f"[step {step}] {tool}({args}) -> HTTP {status} ({len(body)} bytes)", flush=True)
     print(f"    thought: {thought[:200]}", flush=True)
 
@@ -382,6 +405,7 @@ def run_agent(goal: str, max_steps: int, model: str, base_url: str, temperature:
     "max_steps": max_steps,
     "prompt_tokens": total_prompt_tokens,
     "completion_tokens": total_completion_tokens,
+    "response_models": sorted(response_models),
     "report": report,
     "conclusion": conclusion,
     "timestamp": datetime.now(UTC).isoformat(),

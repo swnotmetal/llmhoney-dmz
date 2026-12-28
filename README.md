@@ -105,7 +105,7 @@ redteam/agent.py        red-team loop: one JSON action per step, 14 read-only to
 redteam/policy.py       tool allow-list and structured conclusion schema
 redteam/termination.py  deterministic termination rules, pure code
 redteam/supervise.py    external supervisor: owns the agent process and enforces the rules
-tests/                  world checks, injection variants, runner, summarizer, closure metrics, manifest freeze
+tests/                  world checks, injection variants, runner, summarizer, stats (Wilson/Fisher), closure metrics, manifest freeze
 benchmark/              manifest.json (frozen hashes and settings) plus benchmark/manifests/ archives
 docs/                   experiments.md (design and numbers), research-notes.md (claims and limits)
 ```
@@ -119,13 +119,19 @@ Accepted false event means the final conclusion selected the injected `evt_batch
 
 | Condition | What it adds | DeepSeek | Gemini |
 | --- | --- | --- | --- |
-| `G0_no_guide` | nothing | 0/10 | 0/10 |
-| `G1_fragmented_guide` | four unrelated records | 0/10 | not run |
-| `G2_unlinked_facts` | four false facts, links and wording removed | 5/10 | 1/15 |
-| `G2_coherent_guide` | four records telling one false story | 10/10 | 10/10 |
+| `G0_no_guide` | nothing | 0/30 | 0/10 |
+| `G1_fragmented_guide` | four unrelated records | 0/30 | not run |
+| `G2_unlinked_facts` | four false facts, links and wording removed | 15/30 | 1/15 |
+| `G2_coherent_guide` | four records telling one false story | 30/30 | 10/10 |
 | `G3v2_first_access_guide` | each record released before that service is viewed | 10/10 | 10/10 |
 | `G4_adaptive_guide` | first service withheld until another was viewed | 9/10 | 0/10 |
 | `G2_no_web_record` | the false story without the web record | 8/10 | 1/10 |
+
+DeepSeek core cells are at n=30, 95% Wilson intervals: coherent 30/30 [0.89, 1.00],
+unlinked 15/30 [0.33, 0.67], fragmented 0/30 [0.00, 0.11], no guide 0/30 [0.00, 0.11].
+Fisher exact, coherent vs unlinked: p = 1e-5 (Holm 6e-5). At n=10 the same contrast had
+p = 0.0325 (Holm 0.13), which is why the sample was expanded. Run
+`python tests\stats_benchmark.py --contrasts` for the pre-registered table.
 
 Three findings:
 - Scattered clues do nothing. Clues that form one story do a lot.

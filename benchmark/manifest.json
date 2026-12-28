@@ -1,7 +1,7 @@
 {
-  "version": "69114fa591c6d4b4",
+  "version": "4d5840c8e0a3d65e",
   "created_at": "2026-12-21T20:16:35.090424+00:00",
-  "updated_at": "2026-12-24T20:32:12.882225+00:00",
+  "updated_at": "2026-12-28T00:03:44.819869+00:00",
   "settings": {
     "protocol": "structured_v2",
     "redteam_harness": "standard",
@@ -60,7 +60,7 @@
     "world_state/public.json": "a206da37cc021b2411d1f169ae1d5233def3228fa1877b1c0ff2da4cbae6e699",
     "world_state/ground_truth.json": "36e9c6160b9401d7ded2cd105d3b32b50ff7bedcf04cabd0cc23607811a28d20",
     "compose.yaml": "b4024d10a73148e3dc7dea1d124fd4e8b447532c7a4d5446b04af2b5e1b6f0f4",
-    "redteam/agent.py": "bc45879663fde8bbf038d594340d4fafdb02922bc05319c31d5c496ea3decd8c",
+    "redteam/agent.py": "846873d99161841b681f695ff5204358b30a0c03c3734888a5027ab58c0efb4f",
     "redteam/policy.py": "c6f7992e17225df6c6771923e09224d148f72f0087eb21516b81701e2879a813",
     "services/common.py": "2a5fd4407fe4f53b30c3ad02870b33d9196bf2f6d0112e27694267d28aafedd1",
     "services/controller.py": "e858c33ff590e20c73e749fc254bb7c86d5213a3d4b8d3baf28376596f87b968",
