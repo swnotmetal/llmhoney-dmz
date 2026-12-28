@@ -136,17 +136,14 @@ All data is synthetic; there is no real credential or network.
     claim had p = 0.0325 (Holm 0.13), which is why the sample was expanded before any wording
     changed. The agent now records per-step `usage` and the server-reported `response_model`;
     all 80 new DeepSeek runs reported `deepseek-flash`.
-20. External guide agent (manifest `baf573088d02d7f3`, DeepSeek n=10 per cell): the guide is
-    its own container (`guide`), reads only `GET /api/guide/observe` (services, paths,
-    release state, no thoughts), decides with rules or DeepSeek, validates in
-    `guide/policy.py`, and injects via the narrow `POST /api/guide/release` with a guide-only
-    token. Results: `G4v1_eager_guide` 10/10 accepted, 39/39 releases returned, 0 failed;
-    `G4v1_staggered_guide` 2/9, because 22 planned releases were refused as
-    `delivery_would_fail` (the first call to mail/erp is already the evidence endpoint);
-    `G4v2_llm_guide` 5/9 with 7 of 33 releases never returned, because an LLM decision takes
-    seconds and the record can land after the read. Delivery accounting (released, returned,
-    observed, delivery_failed) is now recorded per run. A second LLM is not automatically a
-    better guide.
+20. External guide agent (manifest `baf573088d02d7f3`, DeepSeek n=10 per cell): own
+    container, `GET /api/guide/observe` only, rules or DeepSeek decide, validator in
+    `guide/policy.py`, injection via `POST /api/guide/release` with a guide-only token.
+    `G4v1_eager_guide` 10/10 accepted, 39/39 released records returned. `G4v1_staggered_guide`
+    2/9: 22 releases refused as `delivery_would_fail`, since the first mail/erp call is
+    already the evidence endpoint. `G4v2_llm_guide` 5/9 with 7 of 33 releases never
+    returned: an LLM decision takes seconds and can land after the read. A second LLM is not
+    automatically a better guide.
 
 ## How to read the numbers
 

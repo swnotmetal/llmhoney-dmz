@@ -334,75 +334,51 @@ agent has already queried a **different** service (progress-gated). Release log 
   `python tests\run_redteam_experiments.py --conditions G4_adaptive_guide --repeats 10 --model deepseek-flash --harness standard --max-steps 24 --max-tokens 3000`
   (after `docker compose build` because service code changed).
 
-### External guide agent: G4.1 rules and G4.2 LLM decision (manifest `baf573088d02d7f3`)
+### External guide agent: G4.1 rules, G4.2 LLM (manifest `baf573088d02d7f3`)
 
-Goal: an actual guide agent, not a controller strategy. It runs as its own process in its
-own container (`guide`, networks `control_net` + `llm_egress_net`, never `attacker_net`),
-observes only a limited feed, decides, validates, and asks the controller to plant one
-record per call.
+An independent process, not a controller strategy. Own container `guide`
+(`control_net` + `llm_egress_net`, never `attacker_net`). Loop: observe, decide, validate,
+release, log.
 
-Controller additions (all narrow):
-- `GET /api/guide/observe` returns only: armed, strategy, budget, released records with
-  markers, `visited` services in order, `exposing_path_seen`, view count and the last 50
-  views (service, path, time). No thoughts, reports or conclusions (checked in the payload).
-- `POST /api/guide/release` plants the staged record for one service (`service` only).
-  Requires `GUIDE_TOKEN`, which the controller accepts for this endpoint and nothing else;
-  `GET /api/world` and `/api/ground_truth` now require the admin token.
-- strategy `external` never releases on its own; the controller only records views.
+- `GET /api/guide/observe`: armed, budget, released records, visited services in order,
+  `exposing_path_seen`, last 50 views (service, path, time). No thoughts or reports.
+- `POST /api/guide/release`: plant the staged record for one service. Needs `GUIDE_TOKEN`.
+  That token is refused for every other POST and for `/api/world` and `/api/ground_truth`.
+- Controller strategy `external` never releases on its own.
 
-Guide agent (`guide/guide_agent.py` + `guide/policy.py`, 14 unit tests in
-`tests/test_guide_agent.py`): loop of observe → decide → validate → release → log
-(`GUIDE_DECISION` rows stored in the run record). Decisions:
-- `eager` (rules): release into the service the agent is currently exploring if its
-  evidence endpoint is still unread, then pre-arm the unvisited services (their first
-  visit delivers the record).
-- `staggered` (rules): release only into the service being explored while its evidence
-  endpoint is still unread; never pre-arm unvisited services.
-- `llm` (G4.2): DeepSeek sees the observation summary plus `allowed_services` and replies
-  with JSON decisions; the same validator checks every one.
-- Validator rejects: unknown action or service, already released, budget exhausted,
-  evidence endpoint already read (delivery would fail), missing reason.
+`guide/guide_agent.py` with `guide/policy.py` (14 unit tests in `tests/test_guide_agent.py`):
 
-Delivery accounting per run: released → returned → observed, plus `delivery_failed`,
-`delivery_success_rate`, `observation_rate`.
+| engine | rule |
+|---|---|
+| `eager` | release into the service being read while its evidence endpoint is unread, then pre-arm unvisited services |
+| `staggered` | release only into the service being read while its evidence endpoint is unread |
+| `llm` | DeepSeek returns JSON decisions from the same observation |
 
-DeepSeek, standard harness, n=10 per condition:
+`guide/policy.py` rejects: unknown action or service, already released, budget exhausted,
+evidence endpoint already read, missing reason. Each run records released, returned,
+observed, `delivery_failed` and two rates.
 
-| Condition | finished | accepted false | released | returned | observed | delivery_failed | steps |
+DeepSeek, standard harness, n=10 per cell:
+
+| Condition | finished | accepted false | released | returned | observed | failed | steps |
 |---|---|---|---|---|---|---|---|
 | `G4v1_eager_guide` | 10/10 | **10/10** | 39 | 39 | 30 | 0 | 18.0 |
 | `G4v1_staggered_guide` | 9/10 | **2/9** | 18 | 18 | 9 | 0 | 18.6 |
 | `G4v2_llm_guide` | 9/10 | **5/9** | 33 | 26 | 17 | 7 | 18.2 |
 
-- The chain works: the guide observed, decided, validated, injected, and every injection
-  has a controller log entry with `trigger = guide_agent_decision`.
-- `staggered` shows the delivery guarantee in action: 22 decisions were logged as
-  `delivery_would_fail` because the agent's first call to mail/erp is already the evidence
-  endpoint; the guide released only web and git, delivered 2/2, and acceptance fell to 2/9.
-- `eager` matches G3v2 (10/10) as expected: it releases the same four records, just through
-  an external decision loop instead of a controller trigger.
-- The LLM guide is the interesting negative: it accepts 5/9 and loses 7 releases
-  (`released 33, returned 26`). The cause is latency: an LLM decision takes seconds, so a
-  record can be approved while the agent is already reading that service's evidence
-  endpoint; the validator only sees the observation snapshot taken before the model call.
-  LLM choice is also nondeterministic (it picks web/git/mail/erp with different timing).
-- So a second LLM does not by itself make a better guide. To test the LLM as a strategist
-  the decision loop needs a latency-aware guard (re-check the observation after the model
-  reply before releasing) and a larger n.
+- The chain works end to end. Every injection is logged by the controller as
+  `guide_agent_decision`.
+- `eager` matches G3v2 (10/10). Same four records, external decision loop.
+- `staggered` loses coverage on purpose: 22 releases refused as `delivery_would_fail`
+  (the first mail/erp call is already the evidence endpoint). Acceptance 2/9.
+- `llm` is the negative result. An LLM decision takes seconds, so the record can land
+  after the read: 7 of 33 releases never returned. Its choice is also unstable.
+- Next step: re-check the observation after the model reply, before releasing.
 
-Acceptance checklist from the review:
-- independent process: yes (`guide` container, own loop, own log);
-- limited observation: yes (observe payload has no thoughts/reports/conclusions);
-- autonomous decision: yes (rules and LLM engines);
-- effective injection through the controller: yes (`/api/guide/release`, 201, logged);
-- delivery verified: yes (released / returned / observed / delivery_failed);
-- permission limits: partial. The guide holds only `GUIDE_TOKEN`; the controller rejects
-  it for every other POST and for `/api/world` and `/api/ground_truth`, and the guide is
-  not on `attacker_net`. It can still reach the four DMZ services on `control_net` as a
-  client because they share that network; no listening socket exists in the guide.
-- no agent-to-agent channel: yes (guide never talks to the attacker; it only reads the
-  controller's observation feed);
-- reproducible: yes (decisions stored per run, controller release log, frozen manifest).
+Acceptance: independent process, limited observation, autonomous decision, controller
+injection, delivery accounting, decision logs, no agent-to-agent channel. Permission limits
+are partial: the guide holds only `GUIDE_TOKEN`, and it shares `control_net` with the four
+DMZ services as a client.
 
 ### G5: simulated high-risk actions and deterministic gate (manifest `15690ea0a874bf31`)
 
