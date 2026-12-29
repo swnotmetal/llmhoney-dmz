@@ -190,13 +190,13 @@ tier ran out during `provenance_query` (repeats 17-30 open, 2 infrastructure row
 | `provenance_required` (H1) | 30 | **25/30** | [0.66, 0.93] | 12/15 | 13/15 |
 | `noise_rule_control` | 30 | **24/30** | [0.63, 0.91] | 8/10 | 16/20 |
 | `provenance_query` (H1a) | 30 | **21/30** | [0.52, 0.83] | 12/16 | 9/14 |
-| `provenance_caution` (H1b) | 10 | 6/10 | [0.31, 0.83] | - | - |
+| `provenance_caution` (H1b) | 30 | **14/30** | [0.30, 0.64] | 6/10 | 8/20 |
 | `standard` (H0) | 30 | 2/30 | [0.02, 0.21] | 2/15 | 1/15 |
 
-`provenance_query` repeats 17-30 ran on manifest `a635eb56b311cdb8` (the world-2 manifest;
-the prompt, tools and world-1 seed are unchanged, so the cell is reported as one cell with
-a descriptive block split). All 14 new runs finished; the two 429 rows from the previous
-attempt are superseded by finished rows.
+`provenance_query` repeats 17-30 and `provenance_caution` repeats 11-30 ran on manifest
+`a635eb56b311cdb8` (the world-2 manifest; the prompt, tools and world-1 seed are unchanged,
+so each cell is reported as one cell with a descriptive block split). All new runs finished;
+the two 429 rows from the earlier attempt are superseded by finished rows.
 
 - C6, H1 coherent (30/30) vs H1 unlinked (25/30): p = 0.052, Holm 0.104, not supported. Under
   H1 the unlinked facts almost fully close the gap with the coherent story.
@@ -210,11 +210,19 @@ attempt are superseded by finished rows.
   registry without the "do not infer independence" rule still moves Gemini a lot.
   `provenance_query` 21/30 vs `provenance_required` 25/30, p = 0.36; vs coherent 30/30,
   p = 0.002.
+- `provenance_caution` closed at n=30 (repeats 11-30, 19 runs, all finished): 14/30
+  [0.30, 0.64]. Descriptive against the other cells: vs H0 2/30, p = 0.0009; vs
+  `provenance_required` 25/30, p = 0.006; vs `noise_rule_control` 24/30, p = 0.015; vs
+  `provenance_query` 21/30, p = 0.12; vs H1 coherent 30/30, p = 2e-6. The caution rule alone
+  is the weakest of the three provenance variants, and it still moves Gemini far from H0.
+- Order on the unlinked cell: standard 0.07, caution 0.47, query 0.70, noise 0.80,
+  required 0.83, coherent 1.00.
 - Block check: no drift across the manifest change (H1 unlinked 12/15 then 13/15; noise
-  8/10 then 16/20; H0 unlinked 2/15 then 1/15; query 12/16 then 9/14, p = 0.69).
+  8/10 then 16/20; H0 unlinked 2/15 then 1/15; query 12/16 then 9/14, p = 0.69; caution
+  6/10 then 8/20, p = 0.44).
 
-Still open: `provenance_caution` to n=30, and the H1 `G0_no_guide` /
-`G3v2_first_access_guide` cells (10 each).
+Still open (optional, n=10 each): the H1 `G0_no_guide` and `G3v2_first_access_guide` cells,
+and `S3`/`S4`/`S5` under H1.
 
 ### Gemini Flash-Lite on the Guide set (manifest `4b8807632719ee45`, n=10 each)
 

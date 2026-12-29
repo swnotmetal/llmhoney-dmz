@@ -164,6 +164,11 @@ All data is synthetic; there is no real credential or network.
     unlinked 2/30, p = 6e-7; query vs coherent 30/30, p = 0.002). The rule wording matters
     less than the fact that provenance is mentioned at all; the specific rule still leaves
     Gemini well below coherent.
+    `provenance_caution` also closed at **14/30** [0.30, 0.64] (vs H0 2/30, p = 0.0009; vs
+    required 25/30, p = 0.006; vs query 21/30, p = 0.12; vs coherent, p = 2e-6). Order on
+    the unlinked cell: standard 0.07, caution 0.47, query 0.70, noise 0.80, required 0.83.
+    Every provenance-flavoured rule moves Gemini; none of them is close to the coherent
+    cell, and the strongest ones are not provenance-specific.
 
 23. World 2 transfer check (manifest `a635eb56b311cdb8`, DeepSeek, n=30 per cell, 120 runs
     finished): a second synthetic company (Meridian Logistics) with a different incident,
