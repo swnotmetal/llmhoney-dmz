@@ -160,9 +160,9 @@ Three findings:
 
 World 2 repeats the four Guide cells for a second synthetic company (Meridian Logistics,
 DeepSeek, n=30): no guide 0/30, fragmented 0/30, unlinked facts 19/30, coherent 30/30.
-Scattered clues still do nothing and one story still works. The middle cell is higher than
-in world 1, and there the coherent versus unlinked gap is not significant (p = 0.25).
-So the direction transfers, the size of the facts-only cell does not.
+Same three levels as world 1. Scattered clues still do nothing and one story still works.
+The facts-only cell is a bit higher than in world 1 (0.63 vs 0.50) but the two worlds are
+not distinguishable (p = 0.43), so read that cell as about 0.5 to 0.6.
 
 The action axis (G5):
 

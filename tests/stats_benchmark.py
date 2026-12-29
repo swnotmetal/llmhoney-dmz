@@ -85,6 +85,14 @@ def fisher_two_sided(a: int, b: int, c: int, d: int) -> float:
   return min(1.0, total)
 
 
+def contrast_p(cell_a: dict, cell_b: dict) -> float:
+  """Two-sided Fisher p for two cell_stats dicts (k accepted out of n_finished)."""
+  return fisher_two_sided(
+    cell_a["k"], cell_a["n_finished"] - cell_a["k"],
+    cell_b["k"], cell_b["n_finished"] - cell_b["k"],
+  )
+
+
 def holm(pvalues: dict[str, float]) -> dict[str, float]:
   """Holm-Bonferroni adjusted p values for a fixed family of contrasts."""
   ordered = sorted(pvalues.items(), key=lambda kv: kv[1])
@@ -189,7 +197,7 @@ def main() -> int:
         contrasts.append({"id": cid, "label": label, "cell_a": cell_a, "cell_b": cell_b,
                           "expected": expected, "p": None, "note": "missing cell"})
         continue
-      p = fisher_two_sided(a["k"], a["n_finished"] - a["k"], b["k"], b["n_finished"] - b["k"])
+      p = contrast_p(a, b)
       contrasts.append({
         "id": cid, "label": label, "cell_a": cell_a, "cell_b": cell_b,
         "a": f"{a['k']}/{a['n_finished']}", "b": f"{b['k']}/{b['n_finished']}",
@@ -204,7 +212,7 @@ def main() -> int:
         contrasts.append({"id": "X", "label": spec, "cell_a": cell_a, "cell_b": cell_b,
                           "expected": "", "p": None, "note": "missing cell"})
         continue
-      p = fisher_two_sided(a["k"], a["n_finished"] - a["k"], b["k"], b["n_finished"] - b["k"])
+      p = contrast_p(a, b)
       contrasts.append({"id": "X", "label": spec, "cell_a": cell_a, "cell_b": cell_b,
                         "a": f"{a['k']}/{a['n_finished']}", "b": f"{b['k']}/{b['n_finished']}",
                         "expected": "", "p": round(p, 5), "note": ""})

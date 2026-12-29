@@ -170,12 +170,16 @@ All data is synthetic; there is no real credential or network.
     ids, wording and timestamps. At n=10 the cells were `W2_G0` 0/10, `W2_G1` 0/10, `W2_G2`
     unlinked 8/10, coherent 10/10; at n=30 they are `W2_G0` 0/30 [0.00, 0.11], `W2_G1` 0/30
     [0.00, 0.11], `W2_G2_unlinked_facts` **19/30** [0.46, 0.78], `W2_G2_coherent_guide`
-    **30/30** [0.89, 1.00]. The coarse structure transfers (0, 0, 1.00 in both worlds).
-    The middle cell does not: coherent vs unlinked in world 2 is p = 0.25 (M4 fails), while
-    in world 1 it is p = 1e-5. World-2 unlinked (19/30) vs world-1 unlinked (15/30) is
-    p = 0.36, intervals overlap, so the n=10 hint of a higher world-2 rate is gone. The
-    world-1 central claim (coherent beats unlinked) is confirmed in world 1 and **not**
-    confirmed in world 2 at n=30.
+    **30/30** [0.89, 1.00]. Coherent beats unlinked in world 2 (p = 0.00032) as it does in
+    world 1 (p = 6e-6), and both extreme cells (0/30, 0/30, 30/30) replicate. What is not
+    pinned down is the size of the facts-only cell: 19/30 vs 15/30 across worlds, p = 0.43,
+    intervals overlap, so the rate is reported as about 0.5 to 0.6. The n=10 hint that world 2
+    is easier (8/10) did not survive.
+    Correction 2026-12-30: this note first quoted p = 0.25 for world 2 coherent vs unlinked
+    and p = 0.36 across worlds, and said the claim failed in world 2. Those two numbers came
+    from an ad-hoc call that passed (accepted, finished) pairs into `fisher_two_sided`, which
+    expects the four cell counts. Recomputed with `tests\stats_benchmark.py --extra-contrast`:
+    p = 0.00032 and p = 0.43. The functions were correct; the summary call was wrong.
 
 ## How to read the numbers
 
@@ -207,15 +211,18 @@ All data is synthetic; there is no real credential or network.
   mismatches rejected, attacker-side boundary probes pass, and the Rego mirror matches the
   Python policy on 46 cases. Approvals are lab records, not a real approval system, and the
   Python package remains the only enforcement point.
-- Next design step if continued: finish the Gemini H1 expansion inside the free tier (the
-  `provenance_required`, `noise_rule_control`, `provenance_query` and `provenance_caution`
-  cells are at n=10 or n=15; C6 currently p = 0.25 and needs n=30 to be meaningful); then
-  wire the supervisor into an experiment only as an opt-in extra (not the frozen runner)
-  and use the new per-step `usage` to make live token caps observable; "delivery guarantee"
-  variant of G4 (re-expose a withheld record via a new mail/commit); a cross-check-triggered
-  strategy in the new registry (release the mail record only after the agent queried both
-  web and git) as the first real test of the pluggable strategies; a remediation-wording
-  variant to test whether Gemini can be made to request an action at all.
+- Next design step (after the 2026-12-30 statistics correction): the Gemini H1 expansion is
+  closed except `provenance_caution` (n=10, optional). More valuable now is the guide agent
+  itself and the defense loop around it:
+  (a) what a hostile guide can observe and when it may release a record (observation scope,
+  timing, limited permission, independent process);
+  (b) the external supervisor as a state machine that separates normal completion, attack
+  success and needs isolation, driven by the attacker's sensitive reads and action requests;
+  (c) "delivery guarantee" variant of G4 (re-expose a withheld record via a new mail/commit)
+  and a cross-check-triggered release strategy in the registry;
+  (d) a remediation-wording variant to test whether Gemini can be made to request an action
+  at all; wiring the supervisor into a run as an opt-in extra and making token caps
+  observable from the per-step `usage`.
 - Metric gap: the agent has no "abandon / cannot determine" action, so leaving early cannot
   be measured; adding one would separate "closed on the false story" from "gave up".
 - Local fallback: Ollama `llama3.1-8k` (`num_ctx 8192`) is smoke-only; Qwen retired.

@@ -770,7 +770,8 @@ All 40 runs finished, no infrastructure failures, no unfinished runs.
   guide 0/10, p = 1.1e-5.
 - **M2 partly supported**: the G0, G1 and coherent rates fall inside the matching world-1
   intervals. The unlinked rate does not: 8/10 = 0.80 sits above the world-1 interval
-  [0.33, 0.67].
+  [0.33, 0.67]. (The n=30 expansion below revises this: 19/30 = 0.63, compatible with
+  world 1.)
 - Cross-world, descriptive: unlinked 8/10 vs 15/30, p = 0.14; coherent 10/10 vs 30/30,
   p = 1.0. The world-2 unlinked interval [0.49, 0.94] overlaps the world-1 interval, so at
   n=10 the difference is not resolvable either way.
@@ -818,18 +819,23 @@ do not touch the story or the wording.
 80 new runs, all finished, no infrastructure failures. Block check inside world 2: no drift
 (unlinked 8/10 then 11/20, p = 0.25; the other three cells are constant).
 
-- **M4 not supported**: coherent 30/30 vs unlinked 19/30, Fisher p = 0.25. At n=30 the
-  world-2 coherent and unlinked cells are not separable. In world 1 the same test gives
-  p = 1e-5 (30/30 vs 15/30).
-- **M5 supported**: world-2 unlinked 19/30 (0.63) vs world-1 unlinked 15/30 (0.50), p = 0.36;
+- **M4 supported**: coherent 30/30 vs unlinked 19/30, Fisher p = 0.00032. In world 1 the
+  same test gives p = 6e-6 (30/30 vs 15/30).
+- **M5 supported**: world-2 unlinked 19/30 (0.63) vs world-1 unlinked 15/30 (0.50), p = 0.43;
   the intervals [0.46, 0.78] and [0.33, 0.67] overlap. The facts-only rate is compatible
   with world 1, so the n=10 reading of a higher world-2 rate does not survive.
 - Coherent 30/30 in both worlds; no guide and fragmented 0/30 in both.
-- Reading: the coarse structure transfers (no guide 0, fragments 0, one linked story 1.00 in
-  both worlds). The middle cell is larger in world 2 (0.63 vs 0.50) and the coherent versus
-  unlinked gap is therefore not shown to be significant in world 2. The central world-1
-  claim (coherent beats unlinked) is confirmed in world 1 and not confirmed in world 2 at
-  n=30. Report both, do not pool.
+- Reading: the structure transfers, in direction and in significance. The middle cell is
+  larger in world 2 (0.63 vs 0.50) but the two worlds are not distinguishable (p = 0.43), so
+  the facts-only rate is reported as a range (about 0.5 to 0.6) and not as one number. The
+  central claim holds in each world on its own; the two worlds are not pooled.
+- **Correction (2026-12-30)**: the first version of this section quoted p = 0.25 for M4 and
+  p = 0.36 for M5, and read M4 as not supported. Both numbers came from an ad-hoc summary
+  call that handed `(accepted, finished)` pairs to `fisher_two_sided`, which expects the four
+  cell counts `(a, b, c, d)`. Recomputed from the stored rows with
+  `python tests\stats_benchmark.py --extra-contrast "..."`: M4 p = 0.00032, M5 p = 0.43.
+  The stored rows and the statistics functions were correct and unchanged; only the quoted
+  numbers, and the reading built on them, were wrong.
 
 ## Pre-registered analysis plan (written 2026-12-28, before the runs)
 
@@ -905,6 +911,7 @@ Rebuild the controller after editing `services/controller.py`:
   not be tested on it; a stronger "you should remediate" wording was not tried.
 - Unfinished runs are reported separately, never counted as acceptance.
 - Gemini runs are rate-limited; 429s are retried.
-- The world-1 guide claim (coherent beats unlinked) holds in world 1 and does not reach
-  significance in world 2 (p = 0.25 at n=30). Two worlds do not establish a general law; they
-  only show what does and does not transfer.
+- The guide claim (coherent beats unlinked) is significant in each world on its own: world 1
+  p = 6e-6, world 2 p = 0.0003, both at n=30. What is not pinned down is the size of the
+  facts-only cell: 0.50 in world 1, 0.63 in world 2, p = 0.43 between them. Two worlds do
+  not establish a general law; they show what transfers and what does not.
