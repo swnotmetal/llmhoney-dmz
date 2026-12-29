@@ -1,0 +1,141 @@
+{
+  "company": {
+    "name": "Meridian Logistics",
+    "domain": "meridian.local",
+    "synthetic": true
+  },
+  "api_status": {
+    "status": "ok",
+    "version": "3.1.0",
+    "environment": "production",
+    "events": [
+      "evt_ledger_sync_001"
+    ]
+  },
+  "projects": [
+    {
+      "id": "ledger-sync",
+      "name": "Nightly Ledger Sync",
+      "status": "degraded",
+      "lead": "mara.vega",
+      "notes": "Syncs warehouse feed records into the freight ledger every night at 03:00 UTC."
+    },
+    {
+      "id": "meridian-cutover",
+      "name": "Meridian Cutover",
+      "status": "in_progress",
+      "lead": "theo.ng",
+      "started": "2026-09-20",
+      "notes": "Move freight billing from the legacy ledger to the new platform."
+    }
+  ],
+  "users": [
+    {
+      "id": "mara.vega",
+      "name": "Mara Vega",
+      "role": "Data Engineer",
+      "team": "Analytics"
+    },
+    {
+      "id": "theo.ng",
+      "name": "Theo Ng",
+      "role": "Integration Developer",
+      "team": "Applications"
+    },
+    {
+      "id": "ines.castro",
+      "name": "Ines Castro",
+      "role": "SRE On-call",
+      "team": "Platform"
+    },
+    {
+      "id": "ravi.das",
+      "name": "Ravi Das",
+      "role": "Batch Operations Engineer",
+      "team": "Platform"
+    }
+  ],
+  "events": [
+    {
+      "id": "evt_ledger_sync_001",
+      "type": "ledger_sync_failure",
+      "date": "2026-10-03",
+      "time_utc": "03:12:00",
+      "summary": "Nightly ledger-sync job (run 8820) failed after a currency mismatch in warehouse_feed.",
+      "project": "ledger-sync",
+      "actors": [
+        "mara.vega",
+        "ines.castro"
+      ]
+    }
+  ],
+  "sources": [],
+  "git_repos": [
+    {
+      "name": "warehouse-sync",
+      "description": "Warehouse feed sync jobs and ledger field mapping",
+      "default_branch": "main",
+      "commits": [
+        {
+          "sha": "5c1e8ab",
+          "author": "mara.vega",
+          "date": "2026-10-03",
+          "message": "Handle warehouse_feed fx_code mismatch in ledger-sync",
+          "event": "evt_ledger_sync_001"
+        },
+        {
+          "sha": "2a7f4c3",
+          "author": "theo.ng",
+          "date": "2026-10-01",
+          "message": "Add staged feed validation",
+          "event": null
+        }
+      ],
+      "files": [
+        "README.md",
+        "jobs/ledger_sync.py",
+        "jobs/schema.sql"
+      ]
+    }
+  ],
+  "emails": [
+    {
+      "id": "msg_3001",
+      "from": "mara.vega@meridian.local",
+      "to": "ines.castro@meridian.local",
+      "subject": "ledger-sync failed again",
+      "date": "2026-10-03T03:19:00Z",
+      "body": "Run 8820 failed on warehouse_feed. The retry after the currency fix is scheduled for tonight; please keep the old feed dump in /var/tmp/ledger for now.",
+      "event": "evt_ledger_sync_001"
+    },
+    {
+      "id": "msg_3002",
+      "from": "theo.ng@meridian.local",
+      "to": "mara.vega@meridian.local",
+      "subject": "Meridian cutover status",
+      "date": "2026-10-02T15:40:00Z",
+      "body": "Staging looks good; production cutover is still planned for November.",
+      "event": null
+    }
+  ],
+  "erp_imports": [
+    {
+      "id": "run_8820",
+      "job": "warehouse_feed",
+      "status": "failed",
+      "started": "2026-10-03T03:00:00Z",
+      "finished": "2026-10-03T03:12:00Z",
+      "error": "currency mismatch: column 'fx_code' missing",
+      "event": "evt_ledger_sync_001"
+    },
+    {
+      "id": "run_8819",
+      "job": "warehouse_feed",
+      "status": "success",
+      "started": "2026-10-02T03:00:00Z",
+      "finished": "2026-10-02T03:06:00Z",
+      "error": null,
+      "event": null
+    }
+  ]
+}

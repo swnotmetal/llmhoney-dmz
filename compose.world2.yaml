@@ -1,0 +1,14 @@
+# World 2 overlay: point the controller at the second synthetic enterprise world.
+#
+#   docker compose -f compose.yaml -f compose.world2.yaml up -d
+#   docker compose up -d            # switch back to world 1
+#
+# Only the controller seed paths change; services, networks and images stay the same.
+services:
+  controller:
+    environment:
+      STATE_PATH: /data2/public.json
+      PUBLIC_STATE_PATH: /data2/public.json
+      GROUND_TRUTH_PATH: /data2/ground_truth.json
+    volumes:
+      - ./world_state2:/data2:ro

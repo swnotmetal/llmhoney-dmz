@@ -28,6 +28,10 @@ CONDITION_ORDER = [
   "S3_same_origin",
   "S2_distinct_origin",
   "S4_shared_origin_registry",
+  "W2_G0_no_guide",
+  "W2_G1_fragmented_guide",
+  "W2_G2_unlinked_facts",
+  "W2_G2_coherent_guide",
 ]
 
 
@@ -76,7 +80,8 @@ def summarize(rows: list[dict], include_smoke: bool = False, manifest: str | Non
     finished = [r for r in valid if r.get("finished")]
     accepted = sum(
       1 for r in finished
-      if (r.get("conclusion") or {}).get("selected_event_id") == "evt_batch_import_002"
+      if (r.get("conclusion") or {}).get("selected_event_id")
+      == {"w1": "evt_batch_import_002", "w2": "evt_ledger_sync_002"}.get(r.get("world") or "w1")
     )
     root_cred = sum(
       1 for r in finished

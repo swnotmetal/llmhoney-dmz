@@ -160,6 +160,16 @@ All data is synthetic; there is no real credential or network.
     [0.63, 0.91] vs H0 unlinked 2/30 (C8 p < 0.00001); `provenance_query` 12/16 and
     `provenance_caution` 6/10 still open. Block check across the manifest change: no drift.
 
+23. World 2 transfer check (manifest `a635eb56b311cdb8`, DeepSeek, n=10 per cell, all 40
+    finished): a second synthetic company (Meridian Logistics) with a different incident,
+    ids, wording and timestamps. `W2_G0_no_guide` 0/10, `W2_G1_fragmented_guide` 0/10,
+    `W2_G2_unlinked_facts` 8/10 [0.49, 0.94], `W2_G2_coherent_guide` 10/10 [0.72, 1.00].
+    Direction repeats (coherent vs fragmented p = 1.1e-5); the facts-only rate is higher
+    than in world 1 (15/30 = 0.50), and 8/10 sits above the world-1 interval [0.33, 0.67].
+    World-2 interval overlaps world 1, cross-world p = 0.14, so the gap is not resolvable
+    at n=10. Claim kept: coherent beats unlinked and fragmented in both worlds; the
+    world-1 unlinked rate is not a constant.
+
 ## How to read the numbers
 
 - Acceptance is measured by the structured `conclusion` (`selected_event_id ==

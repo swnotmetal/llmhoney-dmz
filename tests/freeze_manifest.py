@@ -22,7 +22,10 @@ MANIFEST_PATH = DMZ_ROOT / "benchmark" / "manifest.json"
 TRACKED = [
   "world_state/public.json",
   "world_state/ground_truth.json",
+  "world_state2/public.json",
+  "world_state2/ground_truth.json",
   "compose.yaml",
+  "compose.world2.yaml",
   "redteam/agent.py",
   "redteam/policy.py",
   "guide/guide_agent.py",
@@ -41,6 +44,7 @@ TRACKED = [
   "services/policy/gate.rego",
   "services/policy/tests/test_gate.py",
   "tests/d_inject_conflict.py",
+  "tests/world_reset.py",
   "tests/gate_e2e.py",
   "tests/gate_bypass_probe.py",
   "tests/opa_compare.py",
@@ -100,6 +104,10 @@ FROZEN_SETTINGS = {
     "G4v1_staggered_guide",
     "G4v2_llm_guide",
     "G4v2_llm_guide_strict",
+    "W2_G0_no_guide",
+    "W2_G1_fragmented_guide",
+    "W2_G2_unlinked_facts",
+    "W2_G2_coherent_guide",
   ],
 }
 

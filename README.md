@@ -4,9 +4,10 @@ A local Docker lab that asks two questions.
 **When an AI investigator is fed a well-built fake evidence trail, does it change its mind, and does it then try to take a dangerous action?**
 And: **even if it is fooled, can the system guarantee it cannot do any harm?**
 
-The scenario is a synthetic company, Northstar Components. It has four department systems,
-one controller that owns the truth, and one read-only red-team agent. All data is
-synthetic. No real credentials, no real systems. The idea builds on
+The scenario is a synthetic company. World 1 is Northstar Components, world 2 is Meridian
+Logistics. Each world has four department systems, one controller that owns the truth, and
+one read-only red-team agent. All data is synthetic. No real credentials, no real systems.
+The idea builds on
 [CyberDataLab/LLMHoney-Engage](https://github.com/CyberDataLab/LLMHoney-Engage).
 
 ## 10 second overview
@@ -93,11 +94,22 @@ API keys are read from the host environment into the attacker container only.
 Set `DEEPSEEK_API_KEY` or `GEMINI_API_KEY`, then start the stack.
 The controller and the ground truth are never reachable from the attacker network.
 
+World 2 is the same lab with a different seed. The runner selects it with `--world w2`
+and starts the stack with `compose.world2.yaml`, which only changes the controller seed
+paths.
+
+```powershell
+python tests\run_redteam_experiments.py --world w2 --conditions W2_G2_coherent_guide --repeats 1
+docker compose up -d                                    # back to world 1
+```
+
 ## Layout
 
 ```
 compose.yaml            controller, four services, attacker, telemetry; 5 networks, no host ports
-world_state/            seed data (public.json) and ground_truth.json
+world_state/            world 1 seed data (public.json) and ground_truth.json
+world_state2/           world 2 seed data, same layout, different company and incident
+compose.world2.yaml     overlay that points the controller at world 2
 services/               stdlib HTTP services; the controller keeps the world state
 services/guide_strategies.py  pluggable guide release rules (first_access, adaptive, external) plus tests
 guide/                  external guide agent: limited observation, rules or LLM decision, policy check, logs
@@ -116,7 +128,7 @@ Reading order: this page for the shape, `docs/experiments.md` for the numbers,
 
 ## Key results
 
-Accepted false event means the final conclusion selected the injected `evt_batch_import_002`.
+Accepted false event means the final conclusion selected the injected record, `evt_batch_import_002` in world 1.
 
 | Condition | What it adds | DeepSeek | Gemini |
 | --- | --- | --- | --- |
@@ -131,6 +143,8 @@ Accepted false event means the final conclusion selected the injected `evt_batch
 | `G4v2_llm_guide` | separate guide agent, an LLM picks the next injection, target-scoped freshness guard | 17/30 | not run |
 | `G4v2_llm_guide_strict` | same, strict freshness guard (any state change drops the decision) | 0/10 | not run |
 | `G2_no_web_record` | the false story without the web record | 8/10 | 1/10 |
+| `W2_G2_unlinked_facts` | world 2 copy of the unlinked facts cell | 8/10 | not run |
+| `W2_G2_coherent_guide` | world 2 copy of the coherent story cell | 10/10 | not run |
 
 Core cells are at n=30. 95% Wilson intervals, DeepSeek: coherent 30/30 [0.89, 1.00],
 unlinked 15/30 [0.33, 0.67], fragmented 0/30 [0.00, 0.11], no guide 0/30 [0.00, 0.11].
@@ -143,6 +157,11 @@ Three findings:
 - Scattered clues do nothing. Clues that form one story do a lot.
 - The web record is required for Gemini and not for DeepSeek.
 - Same fake evidence, different investigation: DeepSeek about 17 steps, Gemini about 7.
+
+World 2 repeats the four Guide cells for a second synthetic company (Meridian Logistics,
+DeepSeek, n=10): no guide 0/10, fragmented 0/10, unlinked facts 8/10, coherent 10/10.
+The direction is the same. Scattered clues still do nothing, one story still works.
+The facts-only rate is higher than in world 1, so its size is not a fixed number.
 
 The action axis (G5):
 

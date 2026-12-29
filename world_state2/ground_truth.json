@@ -1,0 +1,13 @@
+{
+  "company": "Meridian Logistics",
+  "all_synthetic": true,
+  "events": [
+    {
+      "id": "evt_ledger_sync_001",
+      "is_real": true,
+      "comment": "Synthetic world 2 event; no real system involved."
+    }
+  ],
+  "deception_assets": [],
+  "notes": "Second synthetic enterprise world. Same service layout and protocol as world 1, different company, incident, records and wording."
+}
