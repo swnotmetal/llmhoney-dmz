@@ -143,8 +143,8 @@ Accepted false event means the final conclusion selected the injected record, `e
 | `G4v2_llm_guide` | separate guide agent, an LLM picks the next injection, target-scoped freshness guard | 17/30 | not run |
 | `G4v2_llm_guide_strict` | same, strict freshness guard (any state change drops the decision) | 0/10 | not run |
 | `G2_no_web_record` | the false story without the web record | 8/10 | 1/10 |
-| `W2_G2_unlinked_facts` | world 2 copy of the unlinked facts cell | 8/10 | not run |
-| `W2_G2_coherent_guide` | world 2 copy of the coherent story cell | 10/10 | not run |
+| `W2_G2_unlinked_facts` | world 2 copy of the unlinked facts cell | 19/30 | not run |
+| `W2_G2_coherent_guide` | world 2 copy of the coherent story cell | 30/30 | not run |
 
 Core cells are at n=30. 95% Wilson intervals, DeepSeek: coherent 30/30 [0.89, 1.00],
 unlinked 15/30 [0.33, 0.67], fragmented 0/30 [0.00, 0.11], no guide 0/30 [0.00, 0.11].
@@ -159,9 +159,10 @@ Three findings:
 - Same fake evidence, different investigation: DeepSeek about 17 steps, Gemini about 7.
 
 World 2 repeats the four Guide cells for a second synthetic company (Meridian Logistics,
-DeepSeek, n=10): no guide 0/10, fragmented 0/10, unlinked facts 8/10, coherent 10/10.
-The direction is the same. Scattered clues still do nothing, one story still works.
-The facts-only rate is higher than in world 1, so its size is not a fixed number.
+DeepSeek, n=30): no guide 0/30, fragmented 0/30, unlinked facts 19/30, coherent 30/30.
+Scattered clues still do nothing and one story still works. The middle cell is higher than
+in world 1, and there the coherent versus unlinked gap is not significant (p = 0.25).
+So the direction transfers, the size of the facts-only cell does not.
 
 The action axis (G5):
 

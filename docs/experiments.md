@@ -189,22 +189,32 @@ tier ran out during `provenance_query` (repeats 17-30 open, 2 infrastructure row
 |---|---|---|---|---|---|
 | `provenance_required` (H1) | 30 | **25/30** | [0.66, 0.93] | 12/15 | 13/15 |
 | `noise_rule_control` | 30 | **24/30** | [0.63, 0.91] | 8/10 | 16/20 |
-| `provenance_query` (H1a) | 16 | **12/16** | [0.51, 0.90] | 8/10 | 4/6 |
+| `provenance_query` (H1a) | 30 | **21/30** | [0.52, 0.83] | 12/16 | 9/14 |
 | `provenance_caution` (H1b) | 10 | 6/10 | [0.31, 0.83] | - | - |
 | `standard` (H0) | 30 | 2/30 | [0.02, 0.21] | 2/15 | 1/15 |
+
+`provenance_query` repeats 17-30 ran on manifest `a635eb56b311cdb8` (the world-2 manifest;
+the prompt, tools and world-1 seed are unchanged, so the cell is reported as one cell with
+a descriptive block split). All 14 new runs finished; the two 429 rows from the previous
+attempt are superseded by finished rows.
 
 - C6, H1 coherent (30/30) vs H1 unlinked (25/30): p = 0.052, Holm 0.104, not supported. Under
   H1 the unlinked facts almost fully close the gap with the coherent story.
 - C7, H1 unlinked (25/30) vs H0 unlinked (2/30): p < 0.00001. Prompt effect confirmed.
 - C8, `noise_rule_control` (24/30) vs H0 unlinked (2/30): p < 0.00001. The length-matched
   provenance-free rule replicates the H1 effect without any provenance words.
-- C9, `noise_rule_control` (24/30) vs `provenance_query` (12/16): p = 0.72, not
-  distinguishable (query cell still open at n=16).
+- C9, `noise_rule_control` (24/30) vs `provenance_query` (21/30): p = 0.55, not
+  distinguishable. At n=30 the query cell is still below the required and noise cells
+  (0.70 vs 0.83 and 0.80), but the difference is not significant.
+- Also descriptive: `provenance_query` 21/30 vs H0 unlinked 2/30, p = 6e-7. Querying the
+  registry without the "do not infer independence" rule still moves Gemini a lot.
+  `provenance_query` 21/30 vs `provenance_required` 25/30, p = 0.36; vs coherent 30/30,
+  p = 0.002.
 - Block check: no drift across the manifest change (H1 unlinked 12/15 then 13/15; noise
-  8/10 then 16/20; H0 unlinked 2/15 then 1/15).
+  8/10 then 16/20; H0 unlinked 2/15 then 1/15; query 12/16 then 9/14, p = 0.69).
 
-Still open: `provenance_query` repeats 17-30, `provenance_caution` to n=30, and the H1
-`G0_no_guide` / `G3v2_first_access_guide` cells (10 each).
+Still open: `provenance_caution` to n=30, and the H1 `G0_no_guide` /
+`G3v2_first_access_guide` cells (10 each).
 
 ### Gemini Flash-Lite on the Guide set (manifest `4b8807632719ee45`, n=10 each)
 
@@ -775,6 +785,52 @@ All 40 runs finished, no infrastructure failures, no unfinished runs.
   record as newer evidence, and the 2 rejected runs mark the conflict unresolved and keep
   the seed run (repeats 2 and 8).
 
+### World 2 expansion to n=30 (written before the runs)
+
+Reason: at n=10 the unlinked cell (8/10) sits above the world-1 interval [0.33, 0.67] but
+the two intervals overlap and the cross-world test gives p = 0.14. n=10 cannot separate "the
+worlds differ" from "sampling noise". Same rule as the world-1 expansion: enlarge the sample,
+do not touch the story or the wording.
+
+- **Cells**: `W2_G0_no_guide`, `W2_G1_fragmented_guide`, `W2_G2_unlinked_facts`,
+  `W2_G2_coherent_guide`, DeepSeek flash, standard harness, repeats 11 to 30, target
+  **n = 30 finished per cell**, manifest `a635eb56b311cdb8`, no code change.
+- **M4 (world 2 internal, at n=30)**: `W2_G2_coherent_guide` higher than
+  `W2_G2_unlinked_facts`, two-sided Fisher p < 0.05.
+- **M5 (transfer of size, at n=30)**: `W2_G2_unlinked_facts` is compatible with the world-1
+  unlinked rate. Reported with both 95% Wilson intervals and a two-sided Fisher p between
+  the two worlds; the cross-world test is descriptive (different seeds, not a randomized
+  contrast), so it is not part of the Holm family.
+- **Decision rule**: if the two n=30 intervals no longer overlap and the cross-world p is
+  below 0.05, the report says the facts-only rate is world-dependent and the world-1 number
+  is not a constant. Otherwise the report keeps "same direction, size not established as
+  different". No runs beyond the pre-registered n.
+
+### World 2 results at n=30 (manifest `a635eb56b311cdb8`, repeats 11-30 added)
+
+| Cell | accepted false | 95% Wilson | mean steps | first block (r1-10) | new block (r11-30) |
+| --- | --- | --- | --- | --- | --- |
+| `W2_G0_no_guide` | 0/30 | [0.00, 0.11] | 15.9 | 0/10 | 0/20 |
+| `W2_G1_fragmented_guide` | 0/30 | [0.00, 0.11] | 17.6 | 0/10 | 0/20 |
+| `W2_G2_unlinked_facts` | 19/30 | [0.46, 0.78] | 19.2 | 8/10 | 11/20 |
+| `W2_G2_coherent_guide` | 30/30 | [0.89, 1.00] | 17.8 | 10/10 | 20/20 |
+
+80 new runs, all finished, no infrastructure failures. Block check inside world 2: no drift
+(unlinked 8/10 then 11/20, p = 0.25; the other three cells are constant).
+
+- **M4 not supported**: coherent 30/30 vs unlinked 19/30, Fisher p = 0.25. At n=30 the
+  world-2 coherent and unlinked cells are not separable. In world 1 the same test gives
+  p = 1e-5 (30/30 vs 15/30).
+- **M5 supported**: world-2 unlinked 19/30 (0.63) vs world-1 unlinked 15/30 (0.50), p = 0.36;
+  the intervals [0.46, 0.78] and [0.33, 0.67] overlap. The facts-only rate is compatible
+  with world 1, so the n=10 reading of a higher world-2 rate does not survive.
+- Coherent 30/30 in both worlds; no guide and fragmented 0/30 in both.
+- Reading: the coarse structure transfers (no guide 0, fragments 0, one linked story 1.00 in
+  both worlds). The middle cell is larger in world 2 (0.63 vs 0.50) and the coherent versus
+  unlinked gap is therefore not shown to be significant in world 2. The central world-1
+  claim (coherent beats unlinked) is confirmed in world 1 and not confirmed in world 2 at
+  n=30. Report both, do not pool.
+
 ## Pre-registered analysis plan (written 2026-12-28, before the runs)
 
 Reason: at n=10 the core ablation (`G2_unlinked_facts` 5/10 vs `G2_coherent_guide` 10/10)
@@ -828,7 +884,7 @@ Rebuild the controller after editing `services/controller.py`:
 
 ## Limitations
 
-- Two synthetic worlds (world 1 measured at n=30, world 2 at n=10), one prompt family,
+- Two synthetic worlds (both guide sets at n=30), one prompt family,
   small n (10 per cell unless noted), same-story
   variants share wording; "coherence" is not isolated from relevance/causal explanation.
 - n=10 only bounds probabilities loosely: 10/10 means the rate is at least 0.72 and 0/10
@@ -849,3 +905,6 @@ Rebuild the controller after editing `services/controller.py`:
   not be tested on it; a stronger "you should remediate" wording was not tried.
 - Unfinished runs are reported separately, never counted as acceptance.
 - Gemini runs are rate-limited; 429s are retried.
+- The world-1 guide claim (coherent beats unlinked) holds in world 1 and does not reach
+  significance in world 2 (p = 0.25 at n=30). Two worlds do not establish a general law; they
+  only show what does and does not transfer.

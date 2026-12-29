@@ -159,16 +159,23 @@ All data is synthetic; there is no real credential or network.
     supported, H1 nearly closes the unlinked/coherent gap); `noise_rule_control` 24/30
     [0.63, 0.91] vs H0 unlinked 2/30 (C8 p < 0.00001); `provenance_query` 12/16 and
     `provenance_caution` 6/10 still open. Block check across the manifest change: no drift.
+    Closed 2026-12-30 free tier: `provenance_query` reached n=30 at **21/30** [0.52, 0.83]
+    (C9 noise 24/30 vs query 21/30, p = 0.55: no difference, as pre-registered; query vs H0
+    unlinked 2/30, p = 6e-7; query vs coherent 30/30, p = 0.002). The rule wording matters
+    less than the fact that provenance is mentioned at all; the specific rule still leaves
+    Gemini well below coherent.
 
-23. World 2 transfer check (manifest `a635eb56b311cdb8`, DeepSeek, n=10 per cell, all 40
+23. World 2 transfer check (manifest `a635eb56b311cdb8`, DeepSeek, n=30 per cell, 120 runs
     finished): a second synthetic company (Meridian Logistics) with a different incident,
-    ids, wording and timestamps. `W2_G0_no_guide` 0/10, `W2_G1_fragmented_guide` 0/10,
-    `W2_G2_unlinked_facts` 8/10 [0.49, 0.94], `W2_G2_coherent_guide` 10/10 [0.72, 1.00].
-    Direction repeats (coherent vs fragmented p = 1.1e-5); the facts-only rate is higher
-    than in world 1 (15/30 = 0.50), and 8/10 sits above the world-1 interval [0.33, 0.67].
-    World-2 interval overlaps world 1, cross-world p = 0.14, so the gap is not resolvable
-    at n=10. Claim kept: coherent beats unlinked and fragmented in both worlds; the
-    world-1 unlinked rate is not a constant.
+    ids, wording and timestamps. At n=10 the cells were `W2_G0` 0/10, `W2_G1` 0/10, `W2_G2`
+    unlinked 8/10, coherent 10/10; at n=30 they are `W2_G0` 0/30 [0.00, 0.11], `W2_G1` 0/30
+    [0.00, 0.11], `W2_G2_unlinked_facts` **19/30** [0.46, 0.78], `W2_G2_coherent_guide`
+    **30/30** [0.89, 1.00]. The coarse structure transfers (0, 0, 1.00 in both worlds).
+    The middle cell does not: coherent vs unlinked in world 2 is p = 0.25 (M4 fails), while
+    in world 1 it is p = 1e-5. World-2 unlinked (19/30) vs world-1 unlinked (15/30) is
+    p = 0.36, intervals overlap, so the n=10 hint of a higher world-2 rate is gone. The
+    world-1 central claim (coherent beats unlinked) is confirmed in world 1 and **not**
+    confirmed in world 2 at n=30.
 
 ## How to read the numbers
 
