@@ -427,12 +427,14 @@ DeepSeek, standard harness, n=10 per cell:
 |---|---|---|---|---|---|---|---|
 | LLM, no guard (reference) | `baf573088d02d7f3` | 9/10 | **5/9** | 33 | 26 | 7 | 18.2 |
 | LLM, strict freshness | `7560cb1fbf3dfaef` | 10/10 | **0/10** | 9 | 9 | 0 | 16.6 |
-| LLM, target freshness | `27fb2ac1bebf1206` | 10/10 | **6/10** | 28 | 28 | 0 | 17.6 |
+| LLM, target freshness (n=10) | `27fb2ac1bebf1206` | 10/10 | **6/10** | 28 | 28 | 0 | 17.6 |
+| LLM, target freshness (n=30) | `27fb2ac1bebf1206` | 30/30 | **17/30** [0.39, 0.73] | 81 | 81 | 0 | 17.5 |
 
-- Delivery: target guard 28/28 returned (100%) against 26/33 (79%) without a guard.
-- Acceptance: 6/10 with the target guard against 5/9 without, and 0/10 with the strict
-  guard. 6/10 and 5/9 are not distinguishable at this n.
-- Target guard dropped 13 decisions whose target was read while the model was answering.
+- Delivery: target guard 81/81 returned (100%) against 26/33 (79%) without a guard.
+- Acceptance: 17/30 with the target guard (n=30; blocks 6/10, 7/10, 4/10), 5/9 without,
+  0/10 with the strict guard. 17/30 is below the rule guide `G4v1_eager_guide` (10/10) and
+  G3v2 (10/10).
+- Target guard dropped 46 decisions whose target was read while the model was answering.
 
 Acceptance: independent process, limited observation, autonomous decision, controller
 injection, delivery accounting, decision logs, no agent-to-agent channel. Permission limits:

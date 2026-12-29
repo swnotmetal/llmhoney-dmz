@@ -148,11 +148,11 @@ All data is synthetic; there is no real credential or network.
     services are unreachable from it (probe 10/10). The controller now exposes `guide_version`
     and refuses a release whose `if_version` is stale (`stale_observation`) or whose target
     evidence endpoint was already read (`exposing_path_already_seen`; e2e 16/16). Guide
-    freshness modes, DeepSeek n=10: strict (drop on any change) 0/10 accepted, 9 releases,
-    33 stale rounds; target-scoped (drop only undeliverable targets) 6/10, 28/28 returned,
-    13 target drops; reference without guard 5/9, 26/33 returned. So the guard fixes delivery
-    (100% vs 79%) without changing acceptance at this n; a global strict guard destroys the
-    guide.
+    freshness modes, DeepSeek: strict 0/10 (9 releases, 33 stale rounds); target-scoped at
+    n=30 **17/30** [0.39, 0.73] with 81/81 returned and 46 target drops; reference without
+    guard 5/9 with 26/33 returned. So the guard fixes delivery (100% vs 79%), but the LLM
+    guide stays below the rule guide (10/10) and G3v2 (10/10), and a global strict guard
+    destroys it.
 
 22. Gemini H1 probe at n=30 (manifest `27fb2ac1bebf1206`, free tier): `provenance_required`
     G2_unlinked 25/30 [0.66, 0.93] and G2 coherent 30/30 (C6 p = 0.052, Holm 0.104: not
