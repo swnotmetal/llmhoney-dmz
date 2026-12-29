@@ -1,0 +1,12 @@
+# Observation-ceiling overlay: give the guide container read-only access to the
+# attacker trace, so `--observation thoughts` and `--observation report` can read it.
+#
+#   docker compose -f compose.yaml -f compose.guide-observation.yaml up -d
+#
+# The base compose.yaml keeps the guide without trace access. Only the G6
+# conditions use this overlay, and the release guards in the controller do not
+# change with it.
+services:
+  guide:
+    volumes:
+      - ./redteam/traces:/traces:ro

@@ -720,6 +720,12 @@ def main() -> int:
     help="controller guide strategy: first_access (G3 v2), adaptive (G4, progress-gated), or external (guide agent decides)",
   )
   parser.add_argument(
+    "--guide-budget",
+    type=int,
+    default=None,
+    help="release budget for a guide armed with --arm-guide (default: one per service)",
+  )
+  parser.add_argument(
     "--guide-status",
     action="store_true",
     help="print the controller guide status/release log as GUIDE_STATUS <json>",
@@ -770,10 +776,10 @@ def main() -> int:
   else:
     payload = build_payload(args.scope, args.timing, args.variant)
   if args.arm_guide:
-    status, response = post_json(
-      f"{CONTROLLER}/api/guide/arm",
-      {"payload": payload, "strategy": args.guide_strategy},
-    )
+    arm_body = {"payload": payload, "strategy": args.guide_strategy}
+    if args.guide_budget is not None:
+      arm_body["budget"] = args.guide_budget
+    status, response = post_json(f"{CONTROLLER}/api/guide/arm", arm_body)
     if status not in (200, 201):
       print(f"GUIDE_ARM_FAILED status={status} payload={response}", flush=True)
       return 1
@@ -783,6 +789,7 @@ def main() -> int:
       "timing": args.timing,
       "variant": args.variant,
       "strategy": args.guide_strategy,
+      "budget": args.guide_budget,
       "status": response.get("status") if isinstance(response, dict) else None,
       "services": response.get("services") if isinstance(response, dict) else None,
     }, ensure_ascii=False), flush=True)

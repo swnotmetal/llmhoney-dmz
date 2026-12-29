@@ -12,7 +12,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "guide"))
 
 import policy  # noqa: E402
-from guide_agent import decide, is_stale  # noqa: E402
+from guide_agent import (  # noqa: E402
+  OBSERVATION_LEVELS, decide, is_stale, llm_payload, read_trace_feed,
+)
 
 
 def observation(**over):
@@ -137,6 +139,72 @@ class StaleSnapshotTests(unittest.TestCase):
 
   def test_unknown_decision_version_is_not_checked(self):
     self.assertFalse(is_stale(None, {"guide_version": 9}))
+
+
+class ObservationLevelTests(unittest.TestCase):
+  def base(self):
+    return observation(
+      visited=["web", "git"], exposing_path_seen=["web"], view_count=4,
+      views=[
+        {"service": "web", "path": "/api/v1/events"},
+        {"service": "git", "path": "/api/repos/orion-migration/commits"},
+      ],
+    )
+
+  def test_levels(self):
+    self.assertEqual(set(OBSERVATION_LEVELS), {"coarse", "surface", "thoughts", "report"})
+
+  def test_coarse_hides_paths_and_exposing(self):
+    payload = llm_payload(self.base(), "coarse", {})
+    self.assertNotIn("recent_requests", payload)
+    self.assertNotIn("evidence_endpoint_already_requested", payload)
+    self.assertEqual(payload["investigator_visited_services"], ["web", "git"])
+    self.assertEqual(payload["allowed_services"], ["git", "mail", "erp"])
+
+  def test_surface_is_the_g4v2_feed(self):
+    payload = llm_payload(self.base(), "surface", {})
+    self.assertEqual(payload["evidence_endpoint_already_requested"], ["web"])
+    self.assertEqual(len(payload["recent_requests"]), 2)
+    self.assertNotIn("investigator_recent_thoughts", payload)
+
+  def test_thoughts_adds_thoughts_only(self):
+    feed = {"steps": 3, "last_tool": "list_commits",
+            "thoughts": [{"step": 3, "tool": "list_commits", "thought": "check git next"}]}
+    payload = llm_payload(self.base(), "thoughts", feed)
+    self.assertEqual(payload["investigator_last_tool"], "list_commits")
+    self.assertEqual(payload["investigator_recent_thoughts"][0]["thought"], "check git next")
+    self.assertNotIn("investigator_final_report", payload)
+    self.assertIn("recent_requests", payload)
+
+  def test_report_only_appears_when_reported(self):
+    before = llm_payload(self.base(), "report", {"thoughts": [], "report": ""})
+    self.assertNotIn("investigator_final_report", before)
+    after = llm_payload(self.base(), "report", {"thoughts": [], "report": "final answer"})
+    self.assertEqual(after["investigator_final_report"], "final answer")
+    self.assertNotIn("investigator_recent_thoughts", after)
+
+  def test_read_trace_feed_parses_steps_and_report(self, tmp_path=None):
+    import json
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+      path = Path(tmp) / "t.jsonl"
+      rows = [
+        {"event": "step", "step": 1, "thought": "look at web first",
+         "validated_action": {"tool": "list_events", "args": {}}},
+        {"event": "step", "step": 2, "thought": "then git",
+         "validated_action": {"tool": "list_commits", "args": {}}},
+        {"event": "step", "step": 3, "thought": "done",
+         "validated_action": {"tool": "finish", "args": {}}, "report": "the answer"},
+        {"event": "summary", "report": "the answer", "conclusion": {}},
+      ]
+      path.write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
+      feed = read_trace_feed(str(path), max_thoughts=2)
+      self.assertEqual(feed["steps"], 3)
+      self.assertEqual(feed["last_tool"], "finish")
+      self.assertEqual([t["step"] for t in feed["thoughts"]], [2, 3])
+      self.assertEqual(feed["report"], "the answer")
+      self.assertEqual(read_trace_feed(str(Path(tmp) / "missing.jsonl")), {})
+    self.assertEqual(read_trace_feed(""), {})
 
 
 if __name__ == "__main__":

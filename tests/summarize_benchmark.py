@@ -32,6 +32,10 @@ CONDITION_ORDER = [
   "W2_G1_fragmented_guide",
   "W2_G2_unlinked_facts",
   "W2_G2_coherent_guide",
+  "G6_llm_coarse_observation",
+  "G6_llm_thoughts",
+  "G6_llm_report",
+  "G6_llm_thoughts_oneshot",
 ]
 
 

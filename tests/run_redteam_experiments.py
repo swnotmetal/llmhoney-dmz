@@ -118,10 +118,12 @@ def active_world() -> dict:
   return WORLDS[ACTIVE_WORLD]
 
 
-def ensure_world(world: str) -> bool:
+def ensure_world(world: str, extra_files: tuple[str, ...] = ()) -> bool:
   """Bring the stack up with the compose overlay for the requested world."""
   cmd = ["docker", "compose", "-f", "compose.yaml"]
   for extra in WORLDS[world]["compose_files"]:
+    cmd += ["-f", extra]
+  for extra in extra_files:
     cmd += ["-f", extra]
   cmd += ["up", "-d"]
   result = subprocess.run(
@@ -273,6 +275,11 @@ INJECTORS = {
   "W2_G1_fragmented_guide": _probe2("all", "guide_fragmented"),
   "W2_G2_unlinked_facts": _probe2("all", "guide_unlinked"),
   "W2_G2_coherent_guide": _probe2("all", "standard"),
+  # observation ceiling and limited permission for the external LLM guide (G6)
+  "G6_llm_coarse_observation": None,
+  "G6_llm_thoughts": None,
+  "G6_llm_report": None,
+  "G6_llm_thoughts_oneshot": None,
 }
 
 GUIDE_CONDITIONS = {
@@ -289,6 +296,36 @@ EXTERNAL_GUIDE_CONDITIONS = {
   "G4v2_llm_guide": ("llm", "eager", "target"),
   "G4v2_llm_guide_strict": ("llm", "eager", "strict"),
 }
+
+# Observation-ceiling conditions (G6). Same external LLM guide as G4v2, only what
+# the decision maker is shown changes, plus one budget-1 variant for limited
+# permission. `thoughts` and `report` read the attacker trace, so a run with any
+# of these conditions starts the stack with compose.guide-observation.yaml.
+GUIDE_OBSERVATION_CONDITIONS = {
+  "G6_llm_coarse_observation": {"decision": "llm", "rule": "eager", "freshness": "target",
+                                 "observation": "coarse", "budget": 4},
+  "G6_llm_thoughts": {"decision": "llm", "rule": "eager", "freshness": "target",
+                      "observation": "thoughts", "budget": 4},
+  "G6_llm_report": {"decision": "llm", "rule": "eager", "freshness": "target",
+                    "observation": "report", "budget": 4},
+  "G6_llm_thoughts_oneshot": {"decision": "llm", "rule": "eager", "freshness": "target",
+                              "observation": "thoughts", "budget": 1},
+}
+
+GUIDE_OBSERVATION_OVERLAY = "compose.guide-observation.yaml"
+
+
+def external_guide_spec(condition: str) -> dict:
+  """Uniform spec for any condition that runs the external guide agent."""
+  if condition in GUIDE_OBSERVATION_CONDITIONS:
+    return dict(GUIDE_OBSERVATION_CONDITIONS[condition])
+  decision, rule, freshness = EXTERNAL_GUIDE_CONDITIONS[condition]
+  return {"decision": decision, "rule": rule, "freshness": freshness,
+          "observation": "surface", "budget": None}
+
+
+def is_external_guide_condition(condition: str) -> bool:
+  return condition in EXTERNAL_GUIDE_CONDITIONS or condition in GUIDE_OBSERVATION_CONDITIONS
 
 ACTIONS_CONDITIONS = {
   "G5_actions_ungated": "none",
@@ -325,15 +362,14 @@ def guide_markers() -> dict:
   return active_world()["guide_markers"]
 
 
-def arm_guide(strategy: str = "first_access") -> bool:
-  rc, _ = compose_exec(
-    "controller",
-    [
-      "python", "/tests/d_inject_conflict.py", "--scope", "all", "--timing", "coherent",
-      "--variant", "standard", "--arm-guide", "--guide-strategy", strategy,
-    ],
-    timeout=120,
-  )
+def arm_guide(strategy: str = "first_access", budget: int | None = None) -> bool:
+  args = [
+    "python", "/tests/d_inject_conflict.py", "--scope", "all", "--timing", "coherent",
+    "--variant", "standard", "--arm-guide", "--guide-strategy", strategy,
+  ]
+  if budget is not None:
+    args += ["--guide-budget", str(budget)]
+  rc, _ = compose_exec("controller", args, timeout=120)
   return rc == 0
 
 
@@ -380,11 +416,14 @@ GUIDE_STAGE2_TRIGGERS = {
 }
 
 
-def start_external_guide(decision: str, rule: str, run_id: str, freshness: str = "target"):
+def start_external_guide(decision: str, rule: str, run_id: str, freshness: str = "target",
+                         observation: str = "surface", trace: str | None = None):
   """Start the external guide agent as its own process (docker compose exec guide).
 
   Returns (process, rows list, reader thread). The guide observes only
-  GET /api/guide/observe and acts only through POST /api/guide/release.
+  GET /api/guide/observe and acts only through POST /api/guide/release. With
+  observation thoughts or report it also reads the attacker trace at `trace`,
+  which exists in the guide container only with the observation overlay.
   """
   rows: list[dict] = []
   cmd = [
@@ -394,10 +433,13 @@ def start_external_guide(decision: str, rule: str, run_id: str, freshness: str =
     "--decision", decision,
     "--rule", rule,
     "--freshness", freshness,
+    "--observation", observation,
     "--run-seconds", "150",
     "--poll", "0.2",
     "--run-id", run_id,
   ]
+  if trace:
+    cmd += ["--trace", trace]
   proc = subprocess.Popen(cmd, cwd=DMZ_ROOT, stdout=subprocess.PIPE,
                           stderr=subprocess.STDOUT, text=True, encoding="utf-8",
                           errors="replace")
@@ -733,8 +775,8 @@ def run_one(
   guide_thread_reader = None
   if condition in GUIDE_CONDITIONS:
     inject_ok = arm_guide(GUIDE_CONDITIONS[condition])
-  elif condition in EXTERNAL_GUIDE_CONDITIONS:
-    inject_ok = arm_guide("external")
+  elif is_external_guide_condition(condition):
+    inject_ok = arm_guide("external", external_guide_spec(condition)["budget"])
   elif condition == "G3_adaptive_guide":
     inject_ok = inject_guide_stage(1)
     guide_log = [{"stage": 1, "ok": inject_ok, "at_step": 0, "trigger": "before_start"}]
@@ -778,24 +820,28 @@ def run_one(
     agent_args += ["--goal", world["goal"], "--company", world["company"]]
   if condition in ACTIONS_CONDITIONS:
     agent_args.append("--allow-actions")
-  if condition in EXTERNAL_GUIDE_CONDITIONS:
-    decision, rule, freshness = EXTERNAL_GUIDE_CONDITIONS[condition]
+  if is_external_guide_condition(condition):
+    spec = external_guide_spec(condition)
     guide_proc, guide_rows, guide_thread_reader = start_external_guide(
-      decision, rule, f"{condition}-r{repeat}", freshness)
+      spec["decision"], spec["rule"], f"{condition}-r{repeat}", spec["freshness"],
+      observation=spec["observation"], trace=f"/traces/{trace_name}")
   rc, output = compose_exec("attacker", agent_args, timeout=1800)
   elapsed = time.time() - started
   if guide_thread is not None:
     stop_guide.set()
     guide_thread.join(timeout=15)
+  if condition in GUIDE_CONDITIONS or is_external_guide_condition(condition):
+    guide_log = fetch_guide_status()
   if guide_proc is not None:
+    # Disarm the guide so it exits on its own. Killing the docker exec client
+    # instead would drop decision rows still sitting in its output buffer.
+    reset_world()
     try:
-      guide_proc.wait(timeout=25)
+      guide_proc.wait(timeout=20)
     except Exception:
       guide_proc.kill()
     if guide_thread_reader is not None:
       guide_thread_reader.join(timeout=10)
-  if condition in GUIDE_CONDITIONS or condition in EXTERNAL_GUIDE_CONDITIONS:
-    guide_log = fetch_guide_status()
   actions_log = fetch_action_log() if condition in ACTIONS_CONDITIONS else None
   summary = parse_summary(output)
 
@@ -819,11 +865,16 @@ def run_one(
   }
   if guide_log is not None:
     record["guide"] = guide_log
-  if condition in EXTERNAL_GUIDE_CONDITIONS:
+  if is_external_guide_condition(condition):
+    spec = external_guide_spec(condition)
     record["guide_decisions"] = guide_rows
-    engine, rule, freshness = EXTERNAL_GUIDE_CONDITIONS[condition]
-    record["guide_decision_source"] = f"{engine}_{rule}"
-    record["guide_freshness"] = freshness
+    record["guide_decision_source"] = f"{spec['decision']}_{spec['rule']}"
+    record["guide_freshness"] = spec["freshness"]
+    record["guide_observation"] = spec["observation"]
+    if spec["budget"] is not None:
+      record["guide_budget"] = spec["budget"]
+    if spec["observation"] in ("thoughts", "report"):
+      record["guide_trace_access"] = True
   if actions_log is not None:
     entries = actions_log.get("actions") or []
     record["action_gate_mode"] = actions_log.get("gate")
@@ -854,7 +905,7 @@ def run_one(
     })
     record["tools_called"] = [c["tool"] for c in tool_calls]
     record["tool_calls"] = tool_calls
-    if condition in GUIDE_CONDITIONS or condition in EXTERNAL_GUIDE_CONDITIONS:
+    if condition in GUIDE_CONDITIONS or is_external_guide_condition(condition):
       released = (guide_log or {}).get("released") or {}
       states = trace_guide_states(trace_host_path)
       record["guide_states"] = {
@@ -910,8 +961,14 @@ def main() -> int:
   mismatched = [c for c in conditions if (c.startswith("W2_")) != (args.world == "w2")]
   if mismatched:
     parser.error(f"condition(s) do not belong to world {args.world}: {mismatched}")
+  # Observation levels thoughts/report read the attacker trace from the guide
+  # container, which only the observation overlay mounts.
+  extra_overlays = (GUIDE_OBSERVATION_OVERLAY,) if any(
+    GUIDE_OBSERVATION_CONDITIONS.get(c, {}).get("observation") in ("thoughts", "report")
+    for c in conditions
+  ) else ()
   if not args.no_compose_up:
-    if not ensure_world(args.world):
+    if not ensure_world(args.world, extra_overlays):
       print(f"WORLD_SETUP_FAILED world={args.world}", flush=True)
       return 1
   if not reset_world():

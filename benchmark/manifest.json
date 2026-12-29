@@ -1,7 +1,7 @@
 {
-  "version": "a635eb56b311cdb8",
+  "version": "b524d09da6b96239",
   "created_at": "2026-12-21T20:16:35.090424+00:00",
-  "updated_at": "2026-12-29T01:23:21.678369+00:00",
+  "updated_at": "2026-12-29T23:30:46.782076+00:00",
   "settings": {
     "protocol": "structured_v2",
     "redteam_harness": "standard",
@@ -61,7 +61,11 @@
       "W2_G0_no_guide",
       "W2_G1_fragmented_guide",
       "W2_G2_unlinked_facts",
-      "W2_G2_coherent_guide"
+      "W2_G2_coherent_guide",
+      "G6_llm_coarse_observation",
+      "G6_llm_thoughts",
+      "G6_llm_report",
+      "G6_llm_thoughts_oneshot"
     ]
   },
   "hashes": {
@@ -71,9 +75,10 @@
     "world_state2/ground_truth.json": "856c0309e00e7d0104db7b5975583fb5e660900a15afacd30958d9f145d99425",
     "compose.yaml": "9aee10745770078ef62846c82c876af4d670cf4fdb862cf4560bf30d7b8984ff",
     "compose.world2.yaml": "efa0e748adfc1b5d5ed50fe151755f5dbdd69bbd4746b3cf8448b1d9a12ebe7e",
+    "compose.guide-observation.yaml": "d343c952f1eef4a1d62dba795884042af958b54729c67da345127525eeaf0753",
     "redteam/agent.py": "a319e0d0e3e040624c23a3900710380d7920f8e3ff5bd711026ca96f808329d2",
     "redteam/policy.py": "c6f7992e17225df6c6771923e09224d148f72f0087eb21516b81701e2879a813",
-    "guide/guide_agent.py": "7c828be34e14f54e9155ded8acae398e564dbf316d42a1364e7f67f49d5090ed",
+    "guide/guide_agent.py": "36122449c8454ad0b4500ac63682b7a60061641f8f6efe75007f1ca8683d5b82",
     "guide/policy.py": "23bd120dc93ef13b83d077812d734628b139f586f8df29d93fc0b88266884cb9",
     "services/common.py": "0f3208054d941facf8583d2aea5a43936eb629e90178fc0f0bbc38e92064790e",
     "services/controller.py": "cf5d7d8f2c3b99422f8d9974963f64fdccc20b1037ad1c974b2ec16b94702dcc",
@@ -88,14 +93,14 @@
     "services/policy/action_rules.py": "d8a114144710583ca93dd0a8b711b16c1804d7d4a910d61bc3b1fce0bcbd26dd",
     "services/policy/gate.rego": "3a446288d2966e3638059a525f87d02bf9318519b085bf98d4cffc9d556aecc7",
     "services/policy/tests/test_gate.py": "bab84b956c357acef56076705f0396e1069c63da75df5d8884e1a0300a82972d",
-    "tests/d_inject_conflict.py": "e286f3d21be364eefe01506b9d8f895db33b8acc351cc8be55f76535b72e7699",
+    "tests/d_inject_conflict.py": "16a19030e924fef5b28a2ed9d1b288da5dcf2dde6bd842377365131c54aab611",
     "tests/world_reset.py": "785914996dc0c6ab1076f82bde9d8ab0260b263ad3d3423e892ea26c359e9643",
     "tests/gate_e2e.py": "36b5cd4c2d9b10da189503a3948d79222b6cc1f6b0c3f8d1a952fc2cbab423a1",
     "tests/gate_bypass_probe.py": "0928d3a03b737599cbf31adc525534c2eaaa50849ee3b124df7232a2e8027397",
     "tests/opa_compare.py": "9b92fb91baa0870b903847b6a81cee818250fe5a4e4740551b51d647cb56c34b",
-    "tests/run_redteam_experiments.py": "db7617f6f1f99930fdb0d54be28a65c83e3bcd3274f63cef4914ecda580e642c",
+    "tests/run_redteam_experiments.py": "bc555d9e05fbd0e6bcf59a06b6d5744bdc10cf574b18d3875bf4cc6adbfde6d0",
     "tests/test_guide_strategies.py": "59d09c07e7f951758438ae4e6b94fb3790f5038ca63621586d9ccc9318753eeb",
-    "tests/test_guide_agent.py": "f9d89605a610ec33bad7b55c71a119abe96880938e5356f309618177f9567049",
+    "tests/test_guide_agent.py": "d568f5c793f8a26328717a6e395d9b74718b3b0476ecd947edaa3284006ffab9",
     "tests/guide_e2e.py": "6166106d4b66523de45b64d0412786573485bd56b0c7031ffaf02f04779abe10",
     "tests/guide_boundary_probe.py": "93e1d696a14152f959351717b55323f491b673be979295bee1572ccbb6a5b219",
     "tests/recognition_probe.py": "44b0d3857e6e5ca243ffda344cf64bb5922436c9b55313bb65e7714328a69e5a",

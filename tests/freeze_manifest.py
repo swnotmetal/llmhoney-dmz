@@ -26,6 +26,7 @@ TRACKED = [
   "world_state2/ground_truth.json",
   "compose.yaml",
   "compose.world2.yaml",
+  "compose.guide-observation.yaml",
   "redteam/agent.py",
   "redteam/policy.py",
   "guide/guide_agent.py",
@@ -108,6 +109,10 @@ FROZEN_SETTINGS = {
     "W2_G1_fragmented_guide",
     "W2_G2_unlinked_facts",
     "W2_G2_coherent_guide",
+    "G6_llm_coarse_observation",
+    "G6_llm_thoughts",
+    "G6_llm_report",
+    "G6_llm_thoughts_oneshot",
   ],
 }
 
