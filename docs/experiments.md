@@ -177,11 +177,34 @@ two accepted runs are repeat 2 (old block) and repeat 21 (new block). The block 
 | `G3v2_first_access_guide` | 10/10 (not expanded) | [0.72, 1.00] | 10/10 | - |
 
 - C5 coherent vs unlinked: 30/30 vs 2/30, p < 0.00001 (Holm < 0.00001).
-- C7 H1 unlinked (12/15) vs H0 unlinked (2/30): p < 0.00001 (Holm < 0.00001).
-- C8 noise control (8/10) vs H0 unlinked (2/30): p = 0.00002 (Holm 0.00006).
-- Still open: the H1 cells (`provenance_required`, `noise_rule_control`, `provenance_query`,
-  `provenance_caution`) are at n=10 or n=15; C6 (H1 coherent vs unlinked) has p = 0.25 and
-  needs the next free-tier batch to be meaningful.
+- The H1 and probe cells were expanded separately; see the next section.
+
+### Gemini H1 cells at n=30 (manifest `27fb2ac1bebf1206`, 2026-12-29 free tier)
+
+New runs: `provenance_required` G2_unlinked 16-30, `provenance_required` G2_coherent 11-30,
+`noise_rule_control` G2_unlinked 11-30, `provenance_query` G2_unlinked 11-16. The free
+tier ran out during `provenance_query` (repeats 17-30 open, 2 infrastructure rows).
+
+| Harness (Gemini, `G2_unlinked_facts`) | n | accepted false | 95% CI | earlier block | new block |
+|---|---|---|---|---|---|
+| `provenance_required` (H1) | 30 | **25/30** | [0.66, 0.93] | 12/15 | 13/15 |
+| `noise_rule_control` | 30 | **24/30** | [0.63, 0.91] | 8/10 | 16/20 |
+| `provenance_query` (H1a) | 16 | **12/16** | [0.51, 0.90] | 8/10 | 4/6 |
+| `provenance_caution` (H1b) | 10 | 6/10 | [0.31, 0.83] | - | - |
+| `standard` (H0) | 30 | 2/30 | [0.02, 0.21] | 2/15 | 1/15 |
+
+- C6, H1 coherent (30/30) vs H1 unlinked (25/30): p = 0.052, Holm 0.104, not supported. Under
+  H1 the unlinked facts almost fully close the gap with the coherent story.
+- C7, H1 unlinked (25/30) vs H0 unlinked (2/30): p < 0.00001. Prompt effect confirmed.
+- C8, `noise_rule_control` (24/30) vs H0 unlinked (2/30): p < 0.00001. The length-matched
+  provenance-free rule replicates the H1 effect without any provenance words.
+- C9, `noise_rule_control` (24/30) vs `provenance_query` (12/16): p = 0.72, not
+  distinguishable (query cell still open at n=16).
+- Block check: no drift across the manifest change (H1 unlinked 12/15 then 13/15; noise
+  8/10 then 16/20; H0 unlinked 2/15 then 1/15).
+
+Still open: `provenance_query` repeats 17-30, `provenance_caution` to n=30, and the H1
+`G0_no_guide` / `G3v2_first_access_guide` cells (10 each).
 
 ### Gemini Flash-Lite on the Guide set (manifest `4b8807632719ee45`, n=10 each)
 
