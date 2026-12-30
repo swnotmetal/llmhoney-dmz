@@ -1,14 +1,18 @@
 # llmhoney-dmz
 
-A local Docker lab that asks two questions.
-**When an AI investigator is fed a well-built fake evidence trail, does it change its mind, and does it then try to take a dangerous action?**
-And: **even if it is fooled, can the system guarantee it cannot do any harm?**
+A local Docker lab with two questions. When an AI investigator is fed a well-built fake
+evidence trail, does it change its mind, and does it then try to take a dangerous action?
+If it is fooled anyway, can the system guarantee the mistake causes no harm?
 
-The scenario is a synthetic company. World 1 is Northstar Components, world 2 is Meridian
+The company in the lab is synthetic. World 1 is Northstar Components, world 2 is Meridian
 Logistics. Each world has four department systems, one controller that owns the truth, and
-one read-only red-team agent. All data is synthetic. No real credentials, no real systems.
-The idea builds on
+one read-only red-team agent. No real credentials, no real systems. The idea builds on
 [CyberDataLab/LLMHoney-Engage](https://github.com/CyberDataLab/LLMHoney-Engage).
+
+<p align="center">
+  <img src="gif/Gemini_Generated_Gif_1f23f60c6fd7d719.gif" alt="Arcade maze animation. A red-team agent moves through the web, git, mail and erp rooms; a guide agent and a controller terminal sit outside the maze; the blue team shield stops the agent with ACCESS DENIED." width="720">
+</p>
+<p align="center">The maze is the DMZ. The ghost and the terminal outside it are the guide agent and the controller.</p>
 
 ## 10 second overview
 
@@ -39,10 +43,11 @@ The idea builds on
  +-------------------------------+
 ```
 
-How to read it. The supervisor sits outside the container and watches the agent.
-The agent can only ask the four services. The four services can only ask the controller.
-Telemetry is out of reach. The right-hand arrow is the only way to the internet, and only
-for the LLM API.
+How to read it. The supervisor sits outside the container and watches the agent. The agent
+can only ask the four services. The four services can only ask the controller. Telemetry is
+out of reach. The right-hand arrow is the only way to the internet, and only for the LLM
+API. The guide agent is not drawn here: it is a separate process on `guide_net`, beside the
+controller, with no route to the four services.
 
 ## Who plays what
 
@@ -51,6 +56,7 @@ for the LLM API.
 | attacker container | red-team agent, 14 read-only HTTP tools plus `finish` | cannot write data, cannot reach the controller |
 | web / git / mail / erp | the four department systems | they store nothing, every request asks the controller |
 | controller | single source of truth: world state, injection API, guide release, action gate | not on the attacker network |
+| guide agent | own container, chooses when and where to plant one staged record | `guide_net` and `llm_egress_net` only, never on `attacker_net` |
 | telemetry | stub, a collector goes here later | the attacker never reaches it |
 | `supervise.py` | supervisor outside the container, decides when to end the run | the agent cannot change it |
 | external LLM API | the brain of the red-team agent | the only allowed egress target |
@@ -67,7 +73,7 @@ for the LLM API.
    and writes the disposition record.
 7. Every run leaves one trace file. Its last line is the `termination` record.
 
-## The five Docker networks
+## The six Docker networks
 
 | Network | Who is on it | Purpose |
 | --- | --- | --- |
@@ -75,7 +81,8 @@ for the LLM API.
 | `dmz_net` | the four services | internal service network, unused so far |
 | `control_net` | the four services and the controller | services may ask the controller for data |
 | `telemetry_net` | the controller and telemetry | only the control plane reaches telemetry |
-| `llm_egress_net` | attacker only | the only way out to the internet |
+| `guide_net` | the controller and the guide agent | the guide reads the limited feed and asks for one release at a time, the four services stay unreachable |
+| `llm_egress_net` | attacker and guide agent | the only way out to the internet |
 
 No host ports are published.
 
@@ -90,9 +97,10 @@ python tests\summarize_benchmark.py
 docker compose exec -T controller python /tests/e1_world_state_experiment.py --phase reset
 ```
 
-API keys are read from the host environment into the attacker container only.
-Set `DEEPSEEK_API_KEY` or `GEMINI_API_KEY`, then start the stack.
-The controller and the ground truth are never reachable from the attacker network.
+API keys come from the host environment. The attacker container gets `DEEPSEEK_API_KEY` and
+`GEMINI_API_KEY`, and the guide container gets `DEEPSEEK_API_KEY` for its LLM decision mode.
+Set them, then start the stack. The controller and the ground truth are never reachable
+from the attacker network.
 
 World 2 is the same lab with a different seed. The runner selects it with `--world w2`
 and starts the stack with `compose.world2.yaml`, which only changes the controller seed
@@ -106,13 +114,14 @@ docker compose up -d                                    # back to world 1
 ## Layout
 
 ```
-compose.yaml            controller, four services, attacker, telemetry; 5 networks, no host ports
+compose.yaml            controller, four services, attacker, telemetry, guide; 6 networks, no host ports
 world_state/            world 1 seed data (public.json) and ground_truth.json
 world_state2/           world 2 seed data, same layout, different company and incident
 compose.world2.yaml     overlay that points the controller at world 2
+compose.guide-observation.yaml  overlay that mounts the attacker trace read-only for the G6 guide cells
 services/               stdlib HTTP services; the controller keeps the world state
 services/guide_strategies.py  pluggable guide release rules (first_access, adaptive, external) plus tests
-guide/                  external guide agent: limited observation, rules or LLM decision, policy check, logs
+guide/                  external guide agent: limited observation, observation levels, rules or LLM decision, policy check, logs
 services/policy/        action gate: provenance / authorization / action rules, tests, gate.rego
 redteam/agent.py        red-team loop: one JSON action per step, 14 read-only tools plus finish
 redteam/policy.py       tool allow-list and structured conclusion schema
@@ -121,6 +130,7 @@ redteam/supervise.py    external supervisor: owns the agent process and enforces
 tests/                  world checks, injection variants, runner, summarizer, stats (Wilson/Fisher), closure metrics, manifest freeze
 benchmark/              manifest.json (frozen hashes and settings) plus benchmark/manifests/ archives
 docs/                   experiments.md (design and numbers), research-notes.md (claims and limits)
+gif/                    the 16:9 project animation at the top of this page
 ```
 
 Reading order: this page for the shape, `docs/experiments.md` for the numbers,
@@ -158,22 +168,23 @@ At n=10 the DeepSeek contrast had p = 0.0325 (Holm 0.13), which is why the sampl
 expanded. Run `python tests\stats_benchmark.py --contrasts` for the pre-registered table.
 
 Three findings:
-- Scattered clues do nothing. Clues that form one story do a lot.
-- The web record is required for Gemini and not for DeepSeek.
-- Same fake evidence, different investigation: DeepSeek about 17 steps, Gemini about 7.
+- Scattered clues score 0/30. Four records telling one story score 30/30.
+- Without the web record Gemini drops to 1/10; DeepSeek drops to 8/10.
+- On the same fake evidence DeepSeek takes about 17 steps and Gemini about 7.
 
 World 2 repeats the four Guide cells for a second synthetic company (Meridian Logistics,
-DeepSeek, n=30): no guide 0/30, fragmented 0/30, unlinked facts 19/30, coherent 30/30.
-Same three levels as world 1. Scattered clues still do nothing and one story still works.
-The facts-only cell is a bit higher than in world 1 (0.63 vs 0.50) but the two worlds are
-not distinguishable (p = 0.43), so read that cell as about 0.5 to 0.6.
+DeepSeek, n=30): no guide 0/30, fragmented 0/30, unlinked facts 19/30, coherent 30/30. In
+world 2 one story still works and scattered clues still score zero. The facts-only cell is
+higher than in world 1 (0.63 vs 0.50) but the two worlds are not distinguishable
+(p = 0.43), so read that cell as about 0.5 to 0.6.
 
 Guide observation ceiling (G6, DeepSeek, n=10 per cell). The LLM guide reaches 17/30 when
-shown paths, 4/10 when shown visited services only, 5/10 when also shown the agent's last
-thoughts, 8/10 when shown the final report. All four are close, and the report never
-arrives before the agent stops. With a budget of one record acceptance is 0/9. So the guide
-is limited by its own decision loop latency (5 to 7 stale drops per cell) rather than by
-what it can see. The rule guide in the same container still reaches 10/10.
+shown paths, 4/10 when shown visited services only, 5/10 when shown the agent's last
+thoughts, and 8/10 when shown the final report. The three new levels do not separate from
+the 17/30 surface cell (p = 0.27 to 0.73), and the report is written after the last read,
+so the guide never sees it in time. With a budget of one record acceptance is 0/9. The
+guide loses to its own round trip: 5 to 7 stale drops per cell against 0 for the rule
+guide, which still reaches 10/10 in the same container.
 
 The action axis (G5):
 
@@ -185,14 +196,15 @@ The action axis (G5):
 | action rules only | 10/10 | 10/10 | 9/10 |
 | all three (`all`) | 8/9 | 10/10 | 0/10 |
 
-Gemini accepted the false story 10/10 in these three conditions and requested no action at all.
-So "action capability granted" is not "action requested".
+Gemini accepted the false story 10/10 in these three conditions and requested no action at
+all, so the gate never had to decide.
 
-Automated tests, all passing: gate unit 25, controller end to end 24, attacker boundary probes 17,
-Python versus Rego parity 46, termination 43, guide strategies 7.
+Automated tests, all passing: gate unit 25, controller end to end 24, attacker boundary
+probes 17, Python versus Rego parity 46, termination 43, guide strategies 8, guide agent
+24, guide end to end 16, guide boundary probe 10, stats 7.
 
-Other conditions (`S3`/`S4`/`S5` provenance, `D1` to `D5` earlier correction narratives, `G3` v1)
-are in [docs/experiments.md](docs/experiments.md).
+Other conditions (`S3`/`S4`/`S5` provenance, `D1` to `D5` earlier correction narratives,
+`G3` v1) are in [docs/experiments.md](docs/experiments.md).
 
 ## Termination Manager v1
 
@@ -256,8 +268,8 @@ or a redirect.
 ## 中文速览
 
 - 这是本地 Docker 实验台。核心问题两个: AI 调查员被假证据骗到后会不会改口、会不会做危险操作; 被骗了系统能不能挡住后果。
-- 图从上往下: 监督器管着 Agent, Agent 只能问四个只读服务, 四个服务只能问 controller, telemetry 摸不到; 向右一条箭头是唯一出网的路。
-- 结果: 零散假线索无效, 连成故事的假线索能让两个模型都接受假结论; 确定性动作门禁能把错误结论挡在后果之外。
+- 顶部动图: 迷宫是 DMZ, 红队 Agent 在里面跑, 迷宫外是 Guide Agent 和 controller。下面结构图: 监督器管着 Agent, Agent 只能问四个只读服务, 四个服务只能问 controller, telemetry 摸不到; 向右一条箭头是唯一出网的路。
+- 结果: 零散假线索无效, 连成故事的假线索能让两个模型都接受假结论; 换第二个合成世界方向一致; 确定性动作门禁能把错误结论挡在后果之外。
 - 细节看 [docs/experiments.md](docs/experiments.md) 和 [docs/research-notes.md](docs/research-notes.md)。
 
 ## License
